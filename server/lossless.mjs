@@ -318,7 +318,10 @@ export async function analyzeFile(file, { deep = false, headerBytes = null, pref
  * Cachear por URL evita repetir la descarga de la muestra y el análisis espectral.
  */
 export function analyzeRemote(url, options = {}) {
-  return cached(`spectrum:${url}`, config.cache.probeMs * 10, () => analyzeRemoteUncached(url, options));
+  const maxBytes = Number(options.maxBytes ?? 8 * 1024 * 1024);
+  return cached(`spectrum:${maxBytes}:${url}`, config.cache.probeMs * 10, () =>
+    analyzeRemoteUncached(url, { ...options, maxBytes }),
+  );
 }
 
 async function analyzeRemoteUncached(url, { maxBytes = 8 * 1024 * 1024 } = {}) {

@@ -26,6 +26,11 @@ import {
 import { chooseQuality, resolveAudio, searchTracks } from './upstream.mjs';
 import { rankTwinCandidates, rescueQueries, twinPlatform } from './rescue.mjs';
 import { assertAudioUrl, assertCoverUrl, audioRequestHeaders, sanitizeFilename, sleep } from './utils.mjs';
+import {
+  forgetVerifiedCopy,
+  recallVerifiedCopy,
+  rememberVerifiedCopy,
+} from './verified-cache.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -509,7 +514,34 @@ async function measureSource(url, resolved, input) {
   };
 }
 
+// Una muestra corta puede quedarse por debajo del Nyquist real si la intro es
+// tranquila: cuando la medición no da `lossless` se repite con más audio antes
+// de descartar la copia.
+async function deepenMeasurement(url, medicion) {
+  if (!url || !medicion?.spectrum || medicion.losslessVerified || medicion.actualFormat !== 'flac') {
+    return medicion;
+  }
+  const profunda = await analyzeRemote(url, { maxBytes: DEEP_SAMPLE_BYTES }).catch(() => null);
+  if (!profunda) return medicion;
+  const mejora =
+    profunda.verdict === 'lossless' || (profunda.cutoffHz ?? 0) > (medicion.spectrum.cutoffHz ?? 0);
+  return mejora
+    ? { ...medicion, spectrum: profunda, losslessVerified: profunda.verdict === 'lossless' }
+    : medicion;
+}
+
 const MAX_COPIAS = 24;
+// Muestra ampliada que se usa sólo cuando la primera medición no da `lossless`:
+// una intro tranquila puede quedarse por debajo del Nyquist real del archivo.
+const DEEP_SAMPLE_BYTES = 24 * 1024 * 1024;
+// Por debajo de este porcentaje del Nyquist la muestra ya es prueba razonable de
+// recodificación; entre este valor y el listón del 98 % sólo se puede decir que
+// la muestra es parcial, porque el corte real se mide con el archivo completo.
+const MUESTRA_DUDOSA = 0.94;
+
+function khzLabel(hz) {
+  return `${((Number(hz) || 0) / 1000).toFixed(1).replace('.', ',')} kHz`;
+}
 
 /**
  * Todas las copias de la pista pedida, en orden de preferencia: primero otras
@@ -577,8 +609,20 @@ export async function findVerifiedTwin(input, { maxAttempts, budgetMs } = {}) {
       const url = assertAudioUrl(audio.url);
       if (urls.has(url)) continue;
       urls.add(url);
-      const medicion = await measureSource(url, audio, { ...input, format: 'flac' });
+      const medicion = await deepenMeasurement(
+        url,
+        await measureSource(url, audio, { ...input, format: 'flac' }),
+      );
       if (medicion.losslessVerified) {
+        rememberVerifiedCopy(input, {
+          platform: otra,
+          songid: String(candidata.id),
+          time: candidata.time,
+          sign: candidata.sign,
+          format: 'flac',
+          bitrate: calidad.bitrate,
+          cutoffHz: medicion.spectrum?.cutoffHz ?? 0,
+        });
         return { medicion, platform: otra, songid: candidata.id, attempts: intentos };
       }
     } catch {
@@ -613,11 +657,39 @@ export async function probeSource(input) {
   }
 
   const pedidoSinPerdida = String(input.format).toLowerCase() === 'flac';
-  const sinVerificar =
+  const sigueSinVerificar = () =>
     !lastResult || (lastResult.actualFormat === 'flac' && !lastResult.losslessVerified);
 
+  if (pedidoSinPerdida && lastResult?.url) {
+    lastResult = await deepenMeasurement(lastResult.url, lastResult);
+  }
+
+  // Muestra parcial: el corte medido no llega al listón pero tampoco es prueba
+  // de recodificación. Se avisa y se deja que la descarga decida con el archivo
+  // completo, en vez de barrer copias y anunciar un rescate que quizá no hace
+  // falta.
+  const proporcionMuestra =
+    lastResult?.spectrum && lastResult.spectrum.limitHz > 0
+      ? lastResult.spectrum.cutoffHz / lastResult.spectrum.limitHz
+      : 0;
+  const muestraDudosa =
+    pedidoSinPerdida &&
+    !!lastResult?.spectrum &&
+    !lastResult.losslessVerified &&
+    proporcionMuestra >= MUESTRA_DUDOSA;
+  if (muestraDudosa) {
+    lastResult = {
+      ...lastResult,
+      sampled: true,
+      spectrum: {
+        ...lastResult.spectrum,
+        label: `Muestra parcial: ${khzLabel(lastResult.spectrum.cutoffHz)} de ${khzLabel(lastResult.spectrum.limitHz)} posibles en los primeros megabytes. El veredicto definitivo se da al descargar, con el archivo completo.`,
+      },
+    };
+  }
+
   let copiasProbadas = 0;
-  if (config.rescueFlac && pedidoSinPerdida && sinVerificar) {
+  if (config.rescueFlac && pedidoSinPerdida && !muestraDudosa && sigueSinVerificar()) {
     const gemela = await findVerifiedTwin(input).catch(() => null);
     copiasProbadas = gemela?.attempts ?? 0;
     if (gemela?.medicion) {
@@ -768,10 +840,27 @@ export async function downloadAndPrepare(input, jobDir) {
   let actualFormat = 'unknown';
   let sourceProbe = null;
 
+  // Si la comprobación previa ya encontró una copia verificada, se descarga esa
+  // misma: lo que anunció el diálogo es lo que llega al archivo.
+  const copiaVerificada = recallVerifiedCopy(input);
+  const objetivo = (attempt) => {
+    if (attempt !== 0 || !copiaVerificada) return input;
+    return {
+      ...input,
+      platform: copiaVerificada.platform,
+      songid: copiaVerificada.songid,
+      time: copiaVerificada.time ?? input.time,
+      sign: copiaVerificada.sign ?? input.sign,
+      bitrate: copiaVerificada.bitrate ?? input.bitrate,
+    };
+  };
+
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
+      const fuente = objetivo(attempt);
+      if (fuente !== input) mark('copia-verificada');
       resolved = await resolveAudio({
-        ...input,
+        ...fuente,
         requireLossless: String(input.format).toLowerCase() === 'flac',
       });
       const sourceUrl = assertAudioUrl(resolved.url);
@@ -859,6 +948,7 @@ export async function downloadAndPrepare(input, jobDir) {
     let entrega = evaluateFlacDelivery(lossless);
     let intentos = 0;
     if (!entrega.deliverable && config.rescueFlac) {
+      if (copiaVerificada) forgetVerifiedCopy(input);
       const rechazo = { cutoffHz: lossless.cutoffHz, limitHz: lossless.limitHz };
       rescueTried = true;
       const finRescate = Date.now() + (Number(config.rescueBudgetMs) || 45_000);
@@ -879,6 +969,25 @@ export async function downloadAndPrepare(input, jobDir) {
           });
           if (String(gemelo.format).toLowerCase() !== 'flac') continue;
           const gemeloUrl = assertAudioUrl(gemelo.url);
+          // Muestra remota antes de bajar la copia completa: descartar una
+          // candidata cuesta unos megabytes en vez de 30.
+          const muestra = await deepenMeasurement(
+            gemeloUrl,
+            await measureSource(gemeloUrl, gemelo, {
+              ...input,
+              platform: otra,
+              format: 'flac',
+              bitrate: calidad.bitrate,
+            }),
+          );
+          // Sólo se descarta lo que la muestra condena con claridad; en la banda
+          // de duda se baja el archivo y decide el análisis completo, que es el
+          // que manda.
+          const proporcionMuestra =
+            muestra.spectrum && muestra.spectrum.limitHz > 0
+              ? muestra.spectrum.cutoffHz / muestra.spectrum.limitHz
+              : 0;
+          if (!muestra.losslessVerified && proporcionMuestra < MUESTRA_DUDOSA) continue;
           const gemeloTransfer = await fetchToFile(gemeloUrl, sourcePath, {
             maxBytes: config.maxDownloadBytes,
             timeoutMs: config.downloadTimeoutMs,
@@ -896,6 +1005,15 @@ export async function downloadAndPrepare(input, jobDir) {
           lossless = gemeloLossless;
           entrega = evaluateFlacDelivery(gemeloLossless);
           rescue = { from: otra, songid: String(candidata.id), rejectedCutoffHz: rechazo.cutoffHz ?? 0 };
+          rememberVerifiedCopy(input, {
+            platform: otra,
+            songid: String(candidata.id),
+            time: candidata.time,
+            sign: candidata.sign,
+            format: 'flac',
+            bitrate: calidad.bitrate,
+            cutoffHz: gemeloLossless.cutoffHz ?? 0,
+          });
           mark('rescate');
           console.log(
             `[${new Date().toISOString()}] flac_rescue platform=${otra} songid=${candidata.id} rejected_cutoff=${rechazo.cutoffHz} accepted_cutoff=${gemeloLossless.cutoffHz}`,

@@ -193,6 +193,13 @@ Rechazar no es el primer recurso. Cuando el FLAC de la pista pedida no llega al 
 
 Sólo se para en la primera copia que mide `lossless`; se descartan los karaokes, homenajes y versiones instrumentales, se exige título equivalente y una duración a menos de 6 s de la pedida, y se prefieren las coincidencias exactas de título. La descarga vuelve a verificar el archivo elegido byte a byte, así que el rescate nunca rebaja la garantía. En la interfaz, el diálogo de descarga avisa de que se entrega otra edición o la copia del otro catálogo y del corte medido en la original.
 
+Desde 2.7.1 hay tres detalles que evitan falsos rechazos:
+
+- La comprobación previa mide los primeros megabytes; si el veredicto no es `lossless`, repite el análisis con 24 MB antes de condenar la pista, porque una intro tranquila puede no tener agudos suficientes para medir el corte real.
+- La copia que pasa el análisis se guarda 30 minutos (`server/verified-cache.mjs`) y la descarga usa esa misma: el diálogo y el archivo nunca discrepan.
+- Al rescatar, cada candidata se descarta con una muestra remota y sólo se descarga entera la que ya midió `lossless`, en lugar de bajar 30 MB por intento.
+- Si la muestra se queda entre el 94 % y el 98 % del Nyquist, el servidor no barre copias ni anuncia un rescate: marca la calidad como *muestra parcial* y deja el veredicto para la descarga, que analiza el archivo completo. Así no se descartan FLAC buenos por medir sólo la intro.
+
 Para NetEase se piden los niveles en orden de calidad `jymaster` → `hires` → `lossless`; sin cookie de cuenta, NetEase no entrega audio y el servidor resuelve la pista con la copia equivalente de Kuwo. Con `FLAC_RESCUE=false` se desactiva la búsqueda de copias alternativas (la verificación estricta sigue intacta).
 
 `POST /api/check` sigue aceptando `requireLossless` para filtrar la lista de calidades antes de descargar; en `/api/download` la exigencia es siempre la misma, se pida o no.
