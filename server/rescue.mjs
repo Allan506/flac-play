@@ -8,12 +8,36 @@ export function twinPlatform(platform) {
   return null;
 }
 
-export function rescueKeyword(meta) {
-  return [meta?.artist, meta?.name]
-    .map((value) => String(value ?? '').trim())
+/** Título sin coletillas: "Hello (Live)" y "Hello - Remastered" quedan en "Hello". */
+export function baseTitle(value) {
+  return String(value ?? '')
+    .replace(/\((?!feat)[^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/\s+-\s+.*$/, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Consultas con las que se buscan todas las copias de una pista. El orden va de
+ * la más específica a la más amplia: primero artista + título, después el título
+ * a secas, que es lo que encuentra singles, recopilatorios y remasterizaciones
+ * que el buscador no devuelve con la consulta completa.
+ */
+export function rescueQueries(meta) {
+  const titulo = String(meta?.name ?? '').trim();
+  const artista = String(meta?.artist ?? '').trim();
+  const base = baseTitle(titulo);
+  const consultas = [
+    [artista, base || titulo],
+    [artista, titulo],
+    [base || titulo, artista],
+    [base || titulo],
+  ]
+    .map((partes) => partes.map((valor) => String(valor ?? '').trim()).filter(Boolean).join(' '))
     .filter(Boolean)
-    .join(' ')
-    .slice(0, 120);
+    .map((consulta) => consulta.slice(0, 120));
+
+  return [...new Set(consultas)];
 }
 
 export function normalizeRescueTitle(value) {
@@ -38,7 +62,7 @@ const MARCADORES_FALSOS =
 export function rankTwinCandidates(
   meta,
   list,
-  { expectedDuration = 0, tolerance = 6, limit = 3, excludeId = '' } = {},
+  { expectedDuration = 0, tolerance = 6, limit = 6, excludeId = '' } = {},
 ) {
   const objetivo = normalizeRescueTitle(meta?.name);
   if (!objetivo) return [];

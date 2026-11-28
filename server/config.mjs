@@ -37,6 +37,9 @@ export const config = {
   // Cuando el FLAC del catálogo pedido no pasa el análisis, buscar la misma
   // pista en el otro catálogo antes de rechazar la descarga.
   rescueFlac: (process.env.FLAC_RESCUE ?? 'true') !== 'false',
+  // Cuántas copias distintas se prueban y cuánto se espera antes de rechazar.
+  rescueAttempts: Number(process.env.FLAC_RESCUE_ATTEMPTS ?? 10),
+  rescueBudgetMs: Number(process.env.FLAC_RESCUE_BUDGET_MS ?? 45_000),
   neteaseCookie: process.env.NETEASE_COOKIE ?? '',
   upstreamTimeoutMs: Number(process.env.UPSTREAM_TIMEOUT_MS ?? 25_000),
   connectTimeoutMs: Number(process.env.CONNECT_TIMEOUT_MS ?? 20_000),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectFormat, eapiParams, levelChain, mapNeteaseSong } from '../server/netease.mjs';
-import { chooseQuality, pickKuwoMatch } from '../server/upstream.mjs';
+import { chooseQuality, normalizeTrack, pickKuwoMatch } from '../server/upstream.mjs';
 
 describe('eapiParams', () => {
   it('firma el payload con AES-ECB y devuelve hex en mayúsculas', () => {
@@ -34,18 +34,20 @@ describe('mapNeteaseSong', () => {
     expect(pista.album_name).toBe('Yellow');
     expect(pista.duration).toBe(267);
     expect(pista.pic_url.startsWith('https://')).toBe(true);
-    expect(pista.minfo.map((c) => c.format)).toEqual(['flac', 'mp3', 'mp3']);
+    expect(pista.minfo.map((c) => c.format)).toEqual(['flac', 'mp3']);
+    expect(pista.minfo.map((c) => c.bitrate)).toEqual(['2000', '320']);
   });
 
   it('ofrece FLAC aunque no haya sesión, porque el resolvedor busca la gemela en Kuwo', () => {
     const pista = mapNeteaseSong(cancion);
-    expect(pista?.minfo.map((c) => c.format)).toEqual(['flac', 'mp3', 'mp3']);
+    expect(pista?.minfo.map((c) => c.format)).toEqual(['flac', 'mp3']);
     expect(pista?.hasSQ).toBe(true);
   });
 
   it('no ofrece FLAC cuando el catálogo solo tiene MP3', () => {
     const pista = mapNeteaseSong({ ...cancion, privilege: { maxbr: 320000 } });
-    expect(pista?.minfo.map((c) => c.format)).toEqual(['mp3', 'mp3']);
+    expect(pista?.minfo.map((c) => c.format)).toEqual(['mp3']);
+    expect(pista?.minfo.map((c) => c.bitrate)).toEqual(['320']);
     expect(pista?.hasSQ).toBe(false);
   });
 
@@ -59,9 +61,9 @@ describe('levelChain', () => {
     expect(levelChain('flac', '2000')).toEqual(['jymaster', 'hires', 'lossless']);
   });
 
-  it('pide exhigh y cae a standard para MP3 320', () => {
-    expect(levelChain('mp3', '320')).toEqual(['exhigh', 'standard']);
-    expect(levelChain('mp3', '128')).toEqual(['standard']);
+  it('pide sólo exhigh para MP3 320: no degrada a 128', () => {
+    expect(levelChain('mp3', '320')).toEqual(['exhigh']);
+    expect(levelChain('mp3', '128')).toEqual(['exhigh']);
   });
 });
 
@@ -134,7 +136,15 @@ describe('chooseQuality', () => {
     expect(chooseQuality(minfo, 'flac', '2000')).toEqual({ format: 'mp3', bitrate: '320' });
   });
 
-  it('respeta la calidad pedida si está disponible', () => {
-    expect(chooseQuality(minfo, 'mp3', '128')).toEqual({ format: 'mp3', bitrate: '128' });
+  it('descarta MP3 128 al normalizar la pista', () => {
+    const pista = normalizeTrack({
+      id: '9',
+      name: 'Pista',
+      minfo: [
+        { format: 'mp3', bitrate: '128', level: 'h' },
+        { format: 'mp3', bitrate: '320', level: 'p' },
+      ],
+    });
+    expect(pista?.minfo).toEqual([{ level: 'p', bitrate: '320', format: 'mp3', size: '' }]);
   });
 });

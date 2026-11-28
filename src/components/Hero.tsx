@@ -18,8 +18,9 @@ export function Hero({ catalogCount }: HeroProps) {
           <span>Escucha cada detalle.</span>
         </h1>
         <p className="hero-subtitle">
-          Kuwo, NetEase y tres archivos abiertos en una sola cabina. Compara calidades, lee la
-          letra y comprueba con ffprobe si la fuente ofrece un FLAC real antes de descargar.
+          Kuwo y NetEase en una sola cabina. Compara calidades, lee la letra y comprueba con
+          ffprobe si la fuente ofrece un FLAC real antes de descargar. Si la edición que suena no
+          es íntegra, se busca otra copia sin pérdida de la misma pista.
         </p>
         <div className="hero-facts">
           <span>

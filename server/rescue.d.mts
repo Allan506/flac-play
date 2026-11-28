@@ -7,11 +7,9 @@ export interface RescueCandidate {
 
 export function twinPlatform(platform: string): string | null;
 
-export function rescueKeyword(meta: {
-  name?: string;
-  artist?: string;
-  duration?: number;
-}): string;
+export function baseTitle(value: unknown): string;
+
+export function rescueQueries(meta: { name?: string; artist?: string }): string[];
 
 export function normalizeRescueTitle(value: unknown): string;
 

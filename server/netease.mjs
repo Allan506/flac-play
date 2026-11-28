@@ -70,7 +70,6 @@ function qualityList(privilege) {
   if (maxbr >= 320_000) {
     list.push({ level: 'exhigh', bitrate: '320', format: 'mp3', size: '' });
   }
-  list.push({ level: 'standard', bitrate: '128', format: 'mp3', size: '' });
   return list;
 }
 
@@ -160,7 +159,9 @@ export function levelChain(format, bitrate) {
   // Del máster hacia abajo: si la cuenta no tiene acceso al nivel superior,
   // NetEase devuelve un elemento sin URL y se prueba el siguiente.
   if (String(format).toLowerCase() === 'flac') return ['jymaster', 'hires', 'lossless'];
-  return Number(bitrate) >= 320 ? ['exhigh', 'standard'] : ['standard'];
+  // MP3 sólo en 320: si la cuenta no lo habilita, se resuelve en el catálogo
+  // gemelo en vez de degradar a 128 sin avisar.
+  return ['exhigh'];
 }
 
 export function detectFormat(item, fallback) {

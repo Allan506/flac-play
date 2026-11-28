@@ -117,6 +117,9 @@ export function normalizeQuality(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const format = String(raw.format ?? '').toLowerCase();
   if (format !== 'mp3' && format !== 'flac') return null;
+  // FLAC Play sólo ofrece MP3 320: 128 se descarta en el origen para que no
+  // aparezca ni como opción ni como respaldo silencioso.
+  if (format === 'mp3' && Number(raw.bitrate) < 320) return null;
   return {
     level: raw.level ? String(raw.level) : '',
     bitrate: String(raw.bitrate ?? ''),

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  baseTitle,
   normalizeRescueTitle,
   rankTwinCandidates,
-  rescueKeyword,
+  rescueQueries,
   twinPlatform,
 } from '../server/rescue.mjs';
 
@@ -20,12 +21,6 @@ describe('catálogo gemelo', () => {
     expect(twinPlatform('kuwo')).toBe('wyy');
     expect(twinPlatform('wyy')).toBe('kuwo');
     expect(twinPlatform('otro')).toBeNull();
-  });
-
-  it('construye una búsqueda con artista y título', () => {
-    expect(rescueKeyword({ artist: 'Adele', name: 'Hello' })).toBe('Adele Hello');
-    expect(rescueKeyword({ artist: '', name: 'Hello' })).toBe('Hello');
-    expect(rescueKeyword({ artist: 'Adele', name: '  ' })).toBe('Adele');
   });
 
   it('normaliza títulos sin perder caracteres chinos', () => {
@@ -93,5 +88,43 @@ describe('rankTwinCandidates', () => {
   it('no devuelve nada sin título de referencia o sin lista', () => {
     expect(rankTwinCandidates({ name: '' }, [pista()], { expectedDuration: 295 })).toEqual([]);
     expect(rankTwinCandidates({ name: 'Hello' }, undefined as never)).toEqual([]);
+  });
+});
+
+describe('rescueQueries', () => {
+  it('barre del título completo al título a secas, sin repetir', () => {
+    expect(rescueQueries({ name: 'Hello', artist: 'Adele' })).toEqual([
+      'Adele Hello',
+      'Hello Adele',
+      'Hello',
+    ]);
+  });
+
+  it('quita coletillas para encontrar el single original', () => {
+    expect(baseTitle('Hello (Live at the Royal Albert Hall)')).toBe('Hello');
+    expect(baseTitle('Viva La Vida - Remastered 2023')).toBe('Viva La Vida');
+    expect(rescueQueries({ name: 'Viva La Vida (Remastered)', artist: 'Coldplay' })).toEqual([
+      'Coldplay Viva La Vida',
+      'Coldplay Viva La Vida (Remastered)',
+      'Viva La Vida Coldplay',
+      'Viva La Vida',
+    ]);
+  });
+
+  it('conserva feat. dentro del título porque cambia la grabación', () => {
+    expect(baseTitle('Stay (feat. Justin Bieber)')).toBe('Stay (feat. Justin Bieber)');
+  });
+
+  it('funciona con títulos en chino y sin artista', () => {
+    expect(rescueQueries({ name: '我只在乎你', artist: '邓丽君' })).toEqual([
+      '邓丽君 我只在乎你',
+      '我只在乎你 邓丽君',
+      '我只在乎你',
+    ]);
+    expect(rescueQueries({ name: 'Rayando el Sol', artist: '' })).toEqual(['Rayando el Sol']);
+  });
+
+  it('no inventa consultas sin título', () => {
+    expect(rescueQueries({ name: '   ', artist: 'Adele' })).toEqual(['Adele']);
   });
 });

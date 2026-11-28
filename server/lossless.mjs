@@ -15,10 +15,11 @@ const execFileAsync = promisify(execFile);
 const WINDOW = 8192;
 const HOP = 4096;
 const DECODE_SECONDS = 12;
-// El contenido debe llegar al 99,5 % del Nyquist real del archivo: en 44,1 kHz
-// son 21,9 kHz, unos 110 Hz por debajo del techo. Cualquier codificador con
-// pérdida deja su corte por debajo (MP3 128-320: 20,3-20,8 kHz).
-const LOSSLESS_RATIO = 0.995;
+// El contenido debe llegar al 98 % del Nyquist real del archivo: en 44,1 kHz
+// son 21,6 kHz. Cualquier codificador con pérdida deja su corte por debajo
+// (MP3 320 y AAC 320 miden 20,3-20,9 kHz), y los másters sin pérdida con
+// filtro suave en agudos (21,7-21,9 kHz) dejan de rechazarse por error.
+const LOSSLESS_RATIO = 0.98;
 const HIGH_CUT_RATIO = 0.86;
 
 function fft(re, im) {

@@ -3,7 +3,13 @@ export function upstreamAppErrorMessage(
   payload?: { platform?: string },
 ): string;
 
-export function normalizeTrack(raw: unknown): unknown;
+export function normalizeTrack(raw: unknown): {
+  id: string;
+  name: string;
+  artist: string;
+  duration: number;
+  minfo: { level: string; bitrate: string; format: string; size: string }[];
+} | null;
 
 export interface KuwoCandidate {
   id: string;

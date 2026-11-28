@@ -24,7 +24,7 @@ import {
   verifyFlacIntegrity,
 } from './lossless.mjs';
 import { chooseQuality, resolveAudio, searchTracks } from './upstream.mjs';
-import { rankTwinCandidates, rescueKeyword, twinPlatform } from './rescue.mjs';
+import { rankTwinCandidates, rescueQueries, twinPlatform } from './rescue.mjs';
 import { assertAudioUrl, assertCoverUrl, audioRequestHeaders, sanitizeFilename, sleep } from './utils.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -509,36 +509,57 @@ async function measureSource(url, resolved, input) {
   };
 }
 
-/**
- * Última red antes de rechazar un FLAC: busca la misma pista en el otro
- * catálogo y devuelve la primera copia que pase el análisis de espectro.
- */
-const MAX_RESCUES = 4;
+const MAX_COPIAS = 24;
 
 /**
- * Copias alternativas de la pista pedida, en orden de preferencia: primero otra
- * edición del mismo catálogo y después el catálogo gemelo. Es un generador para
- * no pagar la segunda búsqueda si la primera copia ya verifica.
+ * Todas las copias de la pista pedida, en orden de preferencia: primero otras
+ * ediciones del mismo catálogo y después el catálogo gemelo, barriendo varias
+ * consultas y dos páginas. Es un generador: si la primera copia verifica, no se
+ * paga el resto del barrido.
  */
 export async function* rescueCandidates(input) {
-  const keyword = rescueKeyword({ name: input.title, artist: input.artist });
-  if (!keyword) return;
+  const consultas = rescueQueries({ name: input.title, artist: input.artist });
+  if (!consultas.length) return;
+
+  const vistas = new Set();
+  let emitidas = 0;
 
   for (const platform of [input.platform, twinPlatform(input.platform)].filter(Boolean)) {
-    const { list } = await searchTracks({ platform, keyword, page: 1 }).catch(() => ({ list: [] }));
-    const ordenadas = rankTwinCandidates({ name: input.title }, list, {
-      expectedDuration: input.expectedDurationSeconds,
-      excludeId: platform === input.platform ? input.songid : '',
-      limit: 3,
-    });
-    for (const track of ordenadas) yield { platform, track };
+    for (const keyword of consultas) {
+      for (const page of [1, 2]) {
+        const { list } = await searchTracks({ platform, keyword, page }).catch(() => ({ list: [] }));
+        if (!list.length) break;
+        const ordenadas = rankTwinCandidates({ name: input.title }, list, {
+          expectedDuration: input.expectedDurationSeconds,
+          excludeId: platform === input.platform ? input.songid : '',
+        });
+        for (const track of ordenadas) {
+          const clave = `${platform}:${track.id}`;
+          if (vistas.has(clave)) continue;
+          vistas.add(clave);
+          emitidas += 1;
+          if (emitidas > MAX_COPIAS) return;
+          yield { platform, track };
+        }
+      }
+    }
   }
 }
 
-export async function findVerifiedTwin(input) {
+/**
+ * Busca la misma pista en todas las copias disponibles hasta dar con una que
+ * pase el análisis de espectro. Devuelve la mejor copia verificada que
+ * encuentre dentro del presupuesto de tiempo.
+ */
+export async function findVerifiedTwin(input, { maxAttempts, budgetMs } = {}) {
+  const limite = Number(maxAttempts ?? config.rescueAttempts) || 10;
+  const presupuesto = Number(budgetMs ?? config.rescueBudgetMs) || 45_000;
+  const fin = Date.now() + presupuesto;
+  const urls = new Set();
   let intentos = 0;
+
   for await (const { platform: otra, track: candidata } of rescueCandidates(input)) {
-    if (intentos >= MAX_RESCUES) break;
+    if (intentos >= limite || Date.now() > fin) break;
     intentos += 1;
     const calidad = chooseQuality(candidata.minfo, 'flac', '2000');
     if (calidad.format !== 'flac') continue;
@@ -554,13 +575,17 @@ export async function findVerifiedTwin(input) {
       });
       if (String(audio.format).toLowerCase() !== 'flac') continue;
       const url = assertAudioUrl(audio.url);
+      if (urls.has(url)) continue;
+      urls.add(url);
       const medicion = await measureSource(url, audio, { ...input, format: 'flac' });
-      if (medicion.losslessVerified) return { medicion, platform: otra, songid: candidata.id };
+      if (medicion.losslessVerified) {
+        return { medicion, platform: otra, songid: candidata.id, attempts: intentos };
+      }
     } catch {
       /* se prueba la siguiente copia */
     }
   }
-  return null;
+  return { medicion: null, attempts: intentos };
 }
 
 export async function probeSource(input) {
@@ -591,18 +616,22 @@ export async function probeSource(input) {
   const sinVerificar =
     !lastResult || (lastResult.actualFormat === 'flac' && !lastResult.losslessVerified);
 
+  let copiasProbadas = 0;
   if (config.rescueFlac && pedidoSinPerdida && sinVerificar) {
     const gemela = await findVerifiedTwin(input).catch(() => null);
-    if (gemela) {
+    copiasProbadas = gemela?.attempts ?? 0;
+    if (gemela?.medicion) {
       return {
         ...gemela.medicion,
         rescued: true,
         rescuedFrom: gemela.platform,
         rescuedSongid: gemela.songid,
+        rescueAttempts: gemela.attempts,
         rejectedCutoffHz: lastResult?.spectrum?.cutoffHz ?? null,
       };
     }
   }
+  if (lastResult && copiasProbadas) lastResult.rescueAttempts = copiasProbadas;
 
   if (fallo) throw fallo;
   return lastResult;
@@ -828,12 +857,13 @@ export async function downloadAndPrepare(input, jobDir) {
   if (outputFormat === 'flac') {
     lossless = await analyzeFile(sourcePath);
     let entrega = evaluateFlacDelivery(lossless);
+    let intentos = 0;
     if (!entrega.deliverable && config.rescueFlac) {
       const rechazo = { cutoffHz: lossless.cutoffHz, limitHz: lossless.limitHz };
       rescueTried = true;
-      let intentos = 0;
+      const finRescate = Date.now() + (Number(config.rescueBudgetMs) || 45_000);
       for await (const { platform: otra, track: candidata } of rescueCandidates(input)) {
-        if (intentos >= MAX_RESCUES) break;
+        if (intentos >= config.rescueAttempts || Date.now() > finRescate) break;
         intentos += 1;
         const calidad = chooseQuality(candidata.minfo, 'flac', '2000');
         if (calidad.format !== 'flac') continue;
@@ -881,9 +911,9 @@ export async function downloadAndPrepare(input, jobDir) {
         422,
         entrega.code,
         rescueTried
-          ? `${entrega.message} Se buscaron otras ediciones de la misma pista y una copia en el otro catálogo sin encontrar ninguna verificada.`
+          ? `${entrega.message} Se revisaron ${intentos} copias de la misma pista en los dos catálogos y ninguna alcanza el límite del formato; la misma canción sí está disponible en MP3 320.`
           : entrega.message,
-        { ...entrega.details, alternativesChecked: rescueTried },
+        { ...entrega.details, alternativesChecked: rescueTried, copiesTried: intentos },
       );
     }
     // La verificación de integridad decodifica el archivo entero: se lanza ya y

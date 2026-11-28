@@ -19,7 +19,7 @@
 - The upstream can return a `.flac` URL whose content is MP3, or a `.mp3` URL whose content is FLAC. Trust the bytes, not the URL or `Content-Type`.
 - FLAC downloads retry the resolve up to three times because the upstream alternates variants between requests.
 - `evaluateFlacDelivery(analysis)` in `server/lossless.mjs` is the only gate for `.flac` output and it has no override: `verdict === 'lossless'` plus `integrityOk !== false`. `downloadAndPrepare` runs it on the source and again on the prepared file; `streamDirect` refuses any FLAC whose remote probe is not `lossless`. Do not add a "download anyway" flag — a lossy file labelled `.flac` is the one thing the project promises never to ship.
-- The spectrum check decodes at the file's **native sample rate** (no resampling to 44.1) and samples up to three 12 s windows (15/50/85 % of the audio actually present, computed from the prefix size vs `Content-Range`) and keeps the maximum cutoff; `lossless` needs ≥ 99.5 % of the real Nyquist (`sampleRate / 2`, no 22.05 kHz cap). LAME MP3 128-320 measured 92-94 % in this environment, so the margin is ~0.7 kHz. `tests/flac-lossless-enforcement.test.ts` builds real MP3-in-FLAC fixtures with ffmpeg and asserts they are rejected.
+- The spectrum check decodes at the file's **native sample rate** (no resampling to 44.1) and samples up to three 12 s windows (15/50/85 % of the audio actually present, computed from the prefix size vs `Content-Range`) and keeps the maximum cutoff; `lossless` needs ≥ 98 % of the real Nyquist (`LOSSLESS_RATIO` in `server/lossless.mjs`; `sampleRate / 2`, no 22.05 kHz cap). LAME MP3 192-320 and AAC 320 measure 92-95 % here, so the margin is >0.7 kHz. The ratio was 99.5 % until 2.7.0 and rejected genuine masters whose gentle treble filter cuts at 21.7-21.9 kHz (the reported symptom: 21.8 kHz of 22.1 kHz). `tests/flac-lossless-enforcement.test.ts` builds real MP3-in-FLAC fixtures with ffmpeg and asserts they are rejected.
 - `server/audio-format.d.mts` provides TypeScript types for the `.mjs` module used by tests.
 - `server/covers.mjs` upgrades covers to the largest available source: Kuwo 1200px with 500/300/original fallbacks, NetEase original without `?param=`.
 
@@ -31,8 +31,10 @@
 - `fetchWithRetry(url, options, { attempts })` in `server/http.mjs` retries `429`/`503` with backoff. Use it for every new remote call instead of raw `fetch`.
 - Each `.mjs` module has a hand-written `.d.mts` sibling because `tsc` type-checks `tests/`. Adding an export without updating the `.d.mts` breaks `npm run build`.
 - The frontend mirrors the server: `Platform` union in `src/types.ts`, `src/lib/platforms.ts` for names/overline/lyrics gating, and `catalogs` from `/api/config` (which carries `lyrics` and `albums` flags). `FALLBACK_CONFIG` in `App.tsx` must list both catalogs.
-- `server/rescue.mjs` ranks alternative copies (`rankTwinCandidates`) and `server/download.mjs` (`rescueCandidates`, `findVerifiedTwin`) uses it when a FLAC fails: first another edition in the same catalog, then the twin catalog. Chinese titles must survive normalization — `normalizeRescueTitle` keeps CJK, and `normalizeTitle` in `upstream.mjs` now aliases it (the old ASCII-only regex emptied every CJK title and killed the NetEase→Kuwo fallback).
+- `server/rescue.mjs` ranks alternative copies (`rankTwinCandidates`) and builds the query catalog (`rescueQueries`: artist+title, title+artist, base title without `(Live)`/`- Remastered`; `feat.` is kept because it changes the recording). `server/download.mjs` (`rescueCandidates`, `findVerifiedTwin`) sweeps both catalogs, pages 1-2 of every query, dedupes by `platform:id`, and tries up to `FLAC_RESCUE_ATTEMPTS` (10) copies within `FLAC_RESCUE_BUDGET_MS` (45 s) before giving up. `rescueKeyword` is gone — do not reintroduce a single-query rescue. Chinese titles must survive normalization — `normalizeRescueTitle` keeps CJK, and `normalizeTitle` in `upstream.mjs` now aliases it (the old ASCII-only regex emptied every CJK title and killed the NetEase→Kuwo fallback).
 - NetEase quality ladder is `jymaster` → `hires` → `lossless` (`levelChain` in `server/netease.mjs`); each level can come back without a URL, so keep the loop. The NetEase→Kuwo twin resolver iterates up to 3 ranked matches because search often advertises FLAC that the resolver does not serve.
+- Tema visual desde 2.7.0: negro + oro con interfaz neón. Todo sale de los tokens de `src/styles.css` (`--bg`, `--accent` `#f7c948`, `--accent-bright` `#ffe6a3`, `--accent-deep` `#b8860b`, `--neon`, `--neon-soft`, `--neon-line`) y de una capa final "Capa neón dorada" que sobreescribe los componentes. No introduzcas verdes (`#c8f751`, `#7cf3d0`) ni violetas (`#a78bfa`): los estados de éxito usan oro y los avisos cobre (`rgba(255, 157, 60, …)`). El fondo lleva rejilla de 44 px con `rgba(255, 206, 84, 0.028)`; el color del navegador está en `index.html` (`theme-color` `#050403`).
+
 - FLAC delivery also requires bit-exact audio: `audioDigest()` hashes the decoded PCM as `s32le` with SHA-256 and source/delivered hashes must match (`422 LOSSLESS_AUDIO_CHANGED`). Do not use `-f md5`/`-f framemd5` for this: both silently force `pcm_s16le` and hide 24→16 bit changes. A catalog FLAC that fails the spectrum test gets `422 LOSSLESS_NOT_VERIFIED` after the rescue pass — expected, not a bug.
 
 ## Incident notes
@@ -57,7 +59,7 @@
 
 ## Verification recipe
 
-Use a Kuwo track with FLAC/MP3 320/MP3 128. Check `/api/check`, then POST `/api/download` and verify the saved file:
+Use a Kuwo track with FLAC/MP3 320 (MP3 128 no longer exists in the app). Check `/api/check`, then POST `/api/download` and verify the saved file:
 
 ```bash
 node_modules/ffprobe-static/bin/linux/x64/ffprobe -v error \
@@ -85,7 +87,7 @@ Response headers `X-FLACPlay-Requested-Format`, `X-FLACPlay-Source-Format`, `X-F
 - Mobile download and playback were verified with puppeteer-core driving `/usr/bin/chromium` at 390×844 with an iPhone UA: `Page.setDownloadBehavior` captures the blob download, then check magic bytes (`ID3` for MP3, `fLaC` for FLAC) and run ffprobe. Playback is checked through `#player-seek` (value = currentTime, max = duration) plus a `206` audio response, because the player creates `new Audio()` and never puts it in the DOM.
 
 - Emulate with CDP: `Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true })`, then compare `document.documentElement.scrollWidth` with `innerWidth` (both must be 390) and screenshot the sheet, lyrics, album and download modals.
-- Downloads were verified with iPhone/Android user agents for FLAC (with and without metadata) and MP3 128/320. The payload needs `songid`, `time`, `sign` and `expectedDurationSeconds` from the same search result; a hardcoded id fails with `400 UPSTREAM_UNAVAILABLE` because the duration check rejects it.
+- Downloads were verified with iPhone/Android user agents (and a real Pixel 8 + 390 px Chromium emulation in 2.7.0) for FLAC (with and without metadata) and MP3 320. The payload needs `songid`, `time`, `sign` and `expectedDurationSeconds` from the same search result; a hardcoded id fails with `400 UPSTREAM_UNAVAILABLE` because the duration check rejects it.
 
 ## Publishing the frontend
 

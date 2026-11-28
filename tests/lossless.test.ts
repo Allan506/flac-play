@@ -52,10 +52,19 @@ describe('judgeSpectrum', () => {
     expect(judgeSpectrum({ codec: 'mp3', sampleRate: 44100, cutoffHz: 20000 }).verdict).toBe('not-flac');
   });
 
-  it('exige llegar al 99,5 % del Nyquist real', () => {
+  it('exige llegar al 98 % del Nyquist real', () => {
     expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 21_950 }).verdict).toBe('lossless');
-    expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 21_900 }).verdict).toBe('high-cut');
+    expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 21_800 }).verdict).toBe('lossless');
+    expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 21_700 }).verdict).toBe('lossless');
+    expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 21_600 }).verdict).toBe('high-cut');
     expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 21_000 }).verdict).toBe('high-cut');
+  });
+
+  it('sigue rechazando lo que entrega un codificador con pérdida', () => {
+    // MP3 320 y AAC 320 en 44,1 kHz cortan entre 20,3 y 20,9 kHz.
+    expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 20_900 }).verdict).toBe('high-cut');
+    expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 20_300 }).verdict).toBe('high-cut');
+    expect(judgeSpectrum({ codec: 'flac', sampleRate: 44100, cutoffHz: 18_000 }).verdict).toBe('transcoded');
   });
 
   it('compara con el Nyquist del propio archivo, no con 22,05 kHz', () => {

@@ -120,7 +120,7 @@ Todas las respuestas correctas usan `{ "data": ... }`. Los errores usan `{ "erro
       "available": true,
       "sourceFormat": "mp3",
       "actualFormat": "mp3",
-      "actualBitrate": 128,
+      "actualBitrate": 320,
       "formatMismatch": true,
       "contentType": "audio/mpeg",
       "contentLength": 481115,
@@ -162,6 +162,8 @@ La única vía de audio sin pérdida son Kuwo y NetEase. Los catálogos abiertos
 
 ### FLAC auténtico
 
+Las calidades que ofrece la app son **FLAC** y **MP3 320**, sin excepciones: MP3 128 se descarta en el normalizador del servidor (`normalizeQuality()`) para que no aparezca ni como opción ni como respaldo silencioso. Tampoco se ofrece como premio de consolación tras un rechazo.
+
 Un FLAC puede ser sin pérdida de verdad o un archivo con pérdida recodificado (por ejemplo un MP3 320 renombrado). El formato y la duración no lo revelan, así que el servidor mide el espectro con `ffmpeg` y compara el corte real con el **Nyquist real del propio archivo**: 22,05 kHz en 44,1 kHz, 24 kHz en 48 kHz, 48 kHz en 96 kHz, 5,5 kHz en un 78 rpm digitalizado a 11 kHz.
 
 **Ningún archivo con extensión `.flac` sale del servidor si no es FLAC sin pérdida.** La regla es única y no tiene excepciones ni interruptores: `evaluateFlacDelivery()` exige veredicto `lossless` sobre el archivo de origen y repite el análisis sobre el archivo ya preparado, después de incrustar metadatos y portada. Si cualquiera de las dos medidas falla, la descarga se corta con `422 LOSSLESS_NOT_VERIFIED` y el archivo nunca llega al navegador.
@@ -171,11 +173,11 @@ Cómo se mide:
 - Se decodifican hasta tres ventanas de 12 s de la **parte que de verdad está en el archivo** (en un prefijo remoto se reparten dentro de los bytes descargados, no de la duración anunciada) y se toma el **corte máximo**: una pasada tranquila no puede marcar como recortado un FLAC íntegro, y un archivo con pérdida no puede superar su techo en ninguna ventana.
 - El corte es la frecuencia más alta con contenido audible por encima de `pico − 85 dB`, con la media móvil de tres bins.
 - Se decodifica a la **frecuencia de muestreo nativa del archivo**, sin remuestrear a 44,1 kHz, para que el Nyquist comparado sea el real.
-- Un archivo se considera `lossless` sólo si el corte llega al **99,5 %** del Nyquist real (21,94 kHz de 22,05 kHz en 44,1 kHz). Los codificadores con pérdida medidos en este proyecto (MP3 128, 192, 256 y 320 de LAME) se quedan en el 92-96 %, y los FLAC auténticos del catálogo miden 99,7-100 %.
+- Un archivo se considera `lossless` si el corte llega al **98 %** del Nyquist real (21,61 kHz de 22,05 kHz en 44,1 kHz). Los codificadores con pérdida medidos en este proyecto (MP3 192, 256 y 320 de LAME, AAC 320) se quedan en el 92-95 %, así que el margen sigue siendo de más de 700 Hz; el listón bajó desde el 99,5 % porque los másters sin pérdida con filtro suave en agudos cortan en 21,7-21,9 kHz y se rechazaban por error.
 - Se comprueba la firma MD5 del `STREAMINFO` decodificando el archivo completo: un FLAC corrupto se rechaza con `422 LOSSLESS_INTEGRITY_FAILED` aunque el espectro sea perfecto.
 - **Prueba de muestras idénticas:** se calcula el SHA-256 del PCM decodificado del origen y del archivo preparado. Si no coinciden, la descarga se rechaza con `422 LOSSLESS_AUDIO_CHANGED`. Es lo que garantiza que incrustar metadatos y portada no cambia ni una muestra y que nunca se entrega un FLAC remuestreado o rebajado de profundidad.
 
-Veredictos posibles: `lossless` (corte ≥ 99,5 % del Nyquist real), `high-cut` (entre el 86 % y el 99,5 %: compatible con una recodificación con pérdida), `transcoded` (por debajo del 86 %, claramente con pérdida), `not-flac` (los bytes no son FLAC) y `unknown` (no se pudo medir). Sólo `lossless` se entrega.
+Veredictos posibles: `lossless` (corte ≥ 98 % del Nyquist real), `high-cut` (entre el 86 % y el 98 %: compatible con una recodificación con pérdida), `transcoded` (por debajo del 86 %, claramente con pérdida), `not-flac` (los bytes no son FLAC) y `unknown` (no se pudo medir). Sólo `lossless` se entrega.
 
 Como el listón es el Nyquist real, un FLAC de 96 kHz sobremuestreado desde un máster de 44,1 kHz se rechaza: mide 22 kHz de 48 kHz posibles. También se rechazan los FLAC de 192 kHz de Commons que sólo llevan contenido hasta 22 kHz.
 
@@ -183,10 +185,11 @@ Consecuencia asumida: un máster legítimo pero muy limitado de banda (por ejemp
 
 ### Máximo esfuerzo antes de rechazar
 
-Rechazar no es el primer recurso. Cuando el FLAC de la pista pedida no llega al Nyquist real, el servidor (`server/rescue.mjs` + `findVerifiedTwin()` en `server/download.mjs`) busca copias alternativas y verifica cada una con el mismo análisis:
+Rechazar no es el primer recurso. Cuando el FLAC de la pista pedida no llega al Nyquist real, el servidor barre **todas las copias** de la misma canción (`rescueQueries()` + `rescueCandidates()` en `server/rescue.mjs` y `server/download.mjs`) y verifica cada una con el mismo análisis:
 
-1. Otra edición de la misma canción en el mismo catálogo (single, recopilatorio, otra remasterización).
-2. La misma pista en el catálogo gemelo: Kuwo ↔ NetEase.
+1. Varias búsquedas por pista: artista + título, título + artista y título base sin coletillas (`(Live)`, `- Remastered`, `(feat. …)` se conserva porque cambia la grabación).
+2. Las dos primeras páginas de resultados de cada búsqueda, en el catálogo pedido y en el gemelo (Kuwo ↔ NetEase).
+3. Hasta 10 copias distintas por descarga dentro de un presupuesto de 45 s (`FLAC_RESCUE_ATTEMPTS`, `FLAC_RESCUE_BUDGET_MS`).
 
 Sólo se para en la primera copia que mide `lossless`; se descartan los karaokes, homenajes y versiones instrumentales, se exige título equivalente y una duración a menos de 6 s de la pedida, y se prefieren las coincidencias exactas de título. La descarga vuelve a verificar el archivo elegido byte a byte, así que el rescate nunca rebaja la garantía. En la interfaz, el diálogo de descarga avisa de que se entrega otra edición o la copia del otro catálogo y del corte medido en la original.
 

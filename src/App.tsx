@@ -32,7 +32,7 @@ import type {
 } from './types';
 
 const FALLBACK_CONFIG: AppConfig = {
-  version: '2.6.0',
+  version: '2.7.0',
   catalogs: [
     { value: 'kuwo', name: 'Kuwo', initial: 'K', lyrics: true, albums: true },
     { value: 'wyy', name: 'NetEase', initial: 'W', lyrics: true, albums: true },
