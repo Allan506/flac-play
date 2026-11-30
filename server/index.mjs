@@ -90,9 +90,12 @@ app.use(express.json({ limit: '64kb' }));
 
 app.use((req, res, next) => {
   const started = Date.now();
+  // `req.path` ya viene sin el prefijo del router cuando corre el listener,
+  // así que la ruta se captura antes de ceder el control.
+  const requestPath = req.path;
   res.on('finish', () => {
-    if (req.path.startsWith('/api/')) {
-      console.log(`${req.method} ${req.path} ${res.statusCode} ${Date.now() - started}ms`);
+    if (requestPath.startsWith('/api/')) {
+      console.log(`${req.method} ${requestPath} ${res.statusCode} ${Date.now() - started}ms`);
     }
   });
   next();
