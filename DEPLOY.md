@@ -116,7 +116,17 @@ Render.
 4. Variables: `TRUST_PROXY=2`, `DOWNLOAD_DAILY_LIMIT=25` y, si quieres, `DOWNLOAD_TOKEN` y
    `NETEASE_COOKIE`. `UPSTREAM_API` ya trae valor por defecto.
 5. Cada push a `main` reconstruye y publica solo. La URL es
-   `https://<servicio>-<proyecto>.code.run`.
+   `https://<puerto>--<servicio>--<proyecto>...code.run`.
+
+Desde la terminal, con un token de *Account settings → API*, todo lo anterior se hace de una vez:
+
+```bash
+NORTHFLANK_TOKEN=... npm run deploy:northflank
+```
+
+El script crea el proyecto, hace un `PUT` del servicio combinado con el `Dockerfile`, espera el
+build, saca el dominio público y comprueba `/api/health`. Admite `NF_PROJECT`, `NF_SERVICE`,
+`NF_PLAN`, `NF_REGION`, `NF_BRANCH` y `NF_ACCOUNT`.
 
 ## Opción F: Koyeb (sin riesgo de cobro)
 

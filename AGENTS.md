@@ -9,6 +9,7 @@
 - `npm run start:once` — plain `node server/index.mjs` for debugging.
 - `VERIFY_PLATFORMS=kuwo,wyy npm run verify:sources [base] [keyword]` — hits a running API and checks search, resolve, ffprobe and download per catalog.
 - `CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npm run publish:cloudflare` — static frontend on Cloudflare Pages.
+- `NORTHFLANK_TOKEN=… npm run deploy:northflank` — creates the project and the combined service (Dockerfile build) on Northflank, waits for the build and checks `/api/health`.
 
 `ffmpeg`/`ffprobe` are resolved in this order: `FFMPEG_PATH`/`FFPROBE_PATH`, the static package binaries, then the `PATH` (`/usr/local/bin`, `/usr/bin`, `/bin`, `/opt/homebrew/bin`, `/snap/bin`). `server/tools.mjs` implements the lookup and `server/config.mjs` runs it once at import.
 
