@@ -40,6 +40,13 @@
 
 - FLAC delivery also requires bit-exact audio: `audioDigest()` hashes the decoded PCM as `s32le` with SHA-256 and source/delivered hashes must match (`422 LOSSLESS_AUDIO_CHANGED`). Do not use `-f md5`/`-f framemd5` for this: both silently force `pcm_s16le` and hide 24→16 bit changes. A catalog FLAC that fails the spectrum test gets `422 LOSSLESS_NOT_VERIFIED` after the rescue pass — expected, not a bug.
 
+## Protección de bandwidth
+
+- `DOWNLOAD_TOKEN` activa una clave compartida: `/api/download` la exige en `X-Download-Token` (comparación con `timingSafeEqual` en `server/download-guard.mjs`). `/api/config` publica `downloadProtected`, y sólo entonces `SettingsModal` muestra el campo «Clave de descarga»; el valor vive en `localStorage` (`flacplay:download-token`) y `readDownloadToken()` en `src/api.ts` acepta el JSON de `useLocalStorage` o un valor crudo.
+- `DOWNLOAD_DAILY_LIMIT` (25 por defecto, `0` lo apaga) cuenta descargas por `req.ip` y día. Se comprueba al entrar y se consume justo antes de enviar bytes, para que un `422` de verificación no gaste cuota.
+- `CORS_ORIGINS` ya no acepta cualquier origen por defecto: sin la variable sólo se permite `https://allan506.github.io`. Definirla vacía vuelve al comodín.
+- Nada de esto reduce el egreso de una descarga FLAC verificada (~47 MB). Es un freno al abuso, no un ahorro.
+
 ## Incident notes
 
 - **La app se quedaba en blanco en el preview del workspace (2.7.1).** `package.json` declara `vite: ^6.0.7` y una instalación limpia trae 6.4.x, que desde el parche de seguridad rechaza peticiones con un `Host` que no sea local. El preview llega por `*.all-hands.dev`, así que Vite respondía `Blocked request. This host is not allowed.` y no cargaba nada. Fix: `allowedHosts: ['.all-hands.dev', 'all-hands.dev']` en `server` y `preview` de `vite.config.ts`. Si se añade otro dominio de preview, hay que sumarlo ahí (o pasar `VITE_ALLOWED_HOSTS`). No se debe volver a fijar Vite a 6.0.7: el bloqueo de Host es un parche de seguridad.
@@ -82,6 +89,7 @@ Response headers `X-FLACPlay-Requested-Format`, `X-FLACPlay-Source-Format`, `X-F
 ## UI conventions that already bit us
 
 - Modal titles live in `.modal-heading`, which owns its horizontal padding (`1.15rem`). Anything rendered as a direct child of `.modal-card` needs that padding itself, or the text hits the card edge on mobile.
+- `useFocusTrap` guarda `onClose` en un ref y su efecto depende sólo de `active`. Con `onClose` en las dependencias, cada tecla re-renderizaba el padre (la lambda de `onClose` es nueva), el efecto se re-ejecutaba y el foco saltaba al botón de cerrar: un campo de texto sólo aceptaba el primer carácter. Apareció con el campo «Clave de descarga» de Ajustes.
 - Long upstream text (Kuwo album blurbs are Chinese and ~2 400 characters) is clamped with `.album-desc` (`-webkit-line-clamp: 4`) plus a "Ver descripción completa" toggle; `.album-hero` uses `align-items: start` so the cover stays visible next to tall copy.
 - Anchor scrolling goes through `scrollToId()`, so `#search` and `#catalog` carry `scroll-margin-top: 84px`; without it the sticky `.topbar` covers the section heading.
 - Checkboxes inside `.toggle-row` are sized and coloured with `accent-color: var(--accent)`; the row is `align-items: flex-start` so multi-line copy stays aligned with the box.

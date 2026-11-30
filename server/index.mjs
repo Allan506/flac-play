@@ -22,6 +22,7 @@ import {
   removeJobDir,
 } from './download.mjs';
 import { HttpError, toPublicError } from './errors.mjs';
+import { createDailyQuota, downloadTokenMatches } from './download-guard.mjs';
 import { fetchAlbum, fetchLyrics, resolveAudio, searchTracks } from './upstream.mjs';
 import {
   albumSchema,
@@ -135,6 +136,7 @@ function asyncRoute(handler) {
 
 const api = express.Router();
 api.use(apiLimiter);
+const downloadQuota = createDailyQuota({ limit: config.downloadDailyLimit });
 
 api.get('/config', (_req, res) => {
   res.json({
@@ -147,6 +149,8 @@ api.get('/config', (_req, res) => {
       pageSize: 20,
       maxKeywordLength: 120,
       maxDownloadBytes: config.maxDownloadBytes,
+      downloadProtected: Boolean(config.downloadToken),
+      downloadDailyLimit: downloadQuota.limit,
     },
   });
 });
@@ -231,11 +235,31 @@ api.post(
   }),
 );
 
+function dailyLimitError({ limit, used }) {
+  const usedUp = limit === 1 ? 'la única descarga de hoy' : `las ${limit} descargas de hoy`;
+  return new HttpError(
+    429,
+    'DOWNLOAD_DAILY_LIMIT',
+    `Esta red ya usó ${usedUp}. Vuelve mañana o pide acceso al dueño de la instalación.`,
+    { limit, used },
+  );
+}
+
 api.post(
   '/download',
   downloadLimiter,
   asyncRoute(async (req, res, next) => {
     const input = parseBody(downloadSchema, req.body);
+    const clientKey = req.ip ?? 'unknown';
+    const quota = downloadQuota.status(clientKey);
+    if (quota.remaining <= 0) throw dailyLimitError(quota);
+    if (!downloadTokenMatches(req.get('x-download-token'), config.downloadToken)) {
+      throw new HttpError(
+        401,
+        'DOWNLOAD_LOCKED',
+        'Esta instalación pide una clave para descargar. Añádela en Ajustes.',
+      );
+    }
     const jobDir = await createJobDir();
     let cleaned = false;
     const cleanup = () => {
@@ -294,6 +318,10 @@ api.post(
       if (direct) {
         const upstream = await openAudioStream(direct.url).catch(() => null);
         if (upstream?.ok && upstream.body) {
+          if (!downloadQuota.consume(clientKey)) {
+            await upstream.body.cancel().catch(() => {});
+            throw dailyLimitError(downloadQuota.status(clientKey));
+          }
           sendHeaders(direct);
           res.setHeader('Content-Length', String(direct.size));
           const source = Readable.fromWeb(upstream.body);
@@ -309,6 +337,9 @@ api.post(
       }
 
       const result = await downloadAndPrepare(input, jobDir);
+      if (!downloadQuota.consume(clientKey)) {
+        throw dailyLimitError(downloadQuota.status(clientKey));
+      }
       sendHeaders(result);
       res.setHeader('Content-Length', String(result.size));
 

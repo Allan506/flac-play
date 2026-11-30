@@ -6,6 +6,10 @@ const FOCUSABLE =
 export function useFocusTrap<T extends HTMLElement>(active: boolean, onClose: () => void) {
   const containerRef = useRef<T | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  // Sin esto el efecto se repite en cada render del padre (onClose suele ser
+  // una lambda nueva) y el foco salta al primer botón a cada tecla.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!active) return;
@@ -24,7 +28,7 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onClose: ()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -50,7 +54,7 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onClose: ()
       document.body.style.overflow = previousOverflow;
       previousFocus.current?.focus({ preventScroll: true });
     };
-  }, [active, onClose]);
+  }, [active]);
 
   return containerRef;
 }

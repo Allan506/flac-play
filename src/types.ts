@@ -140,6 +140,8 @@ export interface AppConfig {
   pageSize: number;
   maxKeywordLength: number;
   maxDownloadBytes: number;
+  downloadProtected?: boolean;
+  downloadDailyLimit?: number;
 }
 
 export interface FilterState {

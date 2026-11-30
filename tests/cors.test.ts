@@ -43,9 +43,10 @@ describe('corsHeaders', () => {
     expect(exposed).toContain('X-FLACPlay-Cover-Resolution');
   });
 
-  it('permite el preflight con content-type', () => {
+  it('permite el preflight con content-type y el token de descarga', () => {
     const headers = headersFor('https://allan506.github.io');
     expect(headers['Access-Control-Allow-Methods']).toContain('POST');
     expect(headers['Access-Control-Allow-Headers']).toContain('Content-Type');
+    expect(headers['Access-Control-Allow-Headers']).toContain('X-Download-Token');
   });
 });

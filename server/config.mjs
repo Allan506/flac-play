@@ -45,9 +45,13 @@ export const config = {
   connectTimeoutMs: Number(process.env.CONNECT_TIMEOUT_MS ?? 20_000),
   headersTimeoutMs: Number(process.env.HEADERS_TIMEOUT_MS ?? 60_000),
   downloadTimeoutMs: Number(process.env.DOWNLOAD_TIMEOUT_MS ?? 180_000),
+  // Contraseña compartida para /api/download. Vacía = descargas abiertas.
+  downloadToken: process.env.DOWNLOAD_TOKEN ?? '',
+  // Tope de descargas por IP y día; 0 lo desactiva.
+  downloadDailyLimit: Number(process.env.DOWNLOAD_DAILY_LIMIT ?? 25),
   maxDownloadBytes: Number(process.env.MAX_DOWNLOAD_BYTES ?? 240 * 1024 * 1024),
   maxCoverBytes: 12 * 1024 * 1024,
-  corsOrigins: parseCorsOrigins(process.env.CORS_ORIGINS),
+  corsOrigins: parseCorsOrigins(process.env.CORS_ORIGINS ?? 'https://allan506.github.io'),
   tempDir: process.env.TEMP_DIR ?? path.join(here, '..', '.tmp', 'downloads'),
   ffmpegPath,
   ffprobePath,

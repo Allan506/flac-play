@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, getConfig, resolveTrack, searchTracks } from './api';
+import { ApiError, DOWNLOAD_TOKEN_KEY, getConfig, resolveTrack, searchTracks } from './api';
 import { AlbumModal } from './components/AlbumModal';
 import { DownloadModal } from './components/DownloadModal';
 import { Footer } from './components/Footer';
@@ -98,6 +98,7 @@ export default function App() {
     'flacplay:preferences',
     DEFAULT_PREFERENCES,
   );
+  const [downloadToken, setDownloadToken] = useLocalStorage<string>(DOWNLOAD_TOKEN_KEY, '');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [playerTrack, setPlayerTrack] = useState<PlayerTrack | null>(null);
@@ -725,6 +726,8 @@ export default function App() {
         onClearHistory={handleClearHistory}
         historyCount={history.length}
         config={config}
+        downloadToken={downloadToken}
+        onDownloadTokenChange={setDownloadToken}
       />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />

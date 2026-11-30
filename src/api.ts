@@ -14,6 +14,25 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '');
 
+export const DOWNLOAD_TOKEN_KEY = 'flacplay:download-token';
+
+// App guarda el token con JSON.stringify (useLocalStorage), pero un valor
+// escrito a mano en DevTools puede quedar en crudo; se aceptan ambos.
+export function readDownloadToken(): string {
+  try {
+    const raw = window.localStorage.getItem(DOWNLOAD_TOKEN_KEY);
+    if (!raw) return '';
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return typeof parsed === 'string' ? parsed : '';
+    } catch {
+      return raw;
+    }
+  } catch {
+    return '';
+  }
+}
+
 export class ApiError extends Error {
   code: string;
   status: number;
@@ -165,9 +184,13 @@ export function downloadTrack(
   options: DownloadOptions,
   signal?: AbortSignal,
 ): Promise<Response> {
+  const token = readDownloadToken();
   return fetch(`${API_BASE}/api/download`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'X-Download-Token': token } : {}),
+    },
     signal,
     body: JSON.stringify({
       platform,

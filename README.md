@@ -84,10 +84,12 @@ Todas las variables son opcionales.
 | `UPSTREAM_TIMEOUT_MS` | `25000` | Tiempo máximo por petición al catálogo. |
 | `DOWNLOAD_TIMEOUT_MS` | `180000` | Tiempo máximo para descargar una pista. |
 | `MAX_DOWNLOAD_BYTES` | `251658240` | Límite de tamaño de descarga. |
+| `DOWNLOAD_TOKEN` | vacío (descargas abiertas) | Clave compartida que `/api/download` exige en `X-Download-Token`. Si está definida, la interfaz muestra el campo «Clave de descarga» en Ajustes. |
+| `DOWNLOAD_DAILY_LIMIT` | `25` | Descargas por IP y día; `0` desactiva el tope. Se cuenta al empezar a enviar el archivo, no al recibir la petición. |
 | `TEMP_DIR` | `.tmp/downloads` | Directorio temporal de trabajos. |
 | `FFMPEG_PATH` | binario de `ffmpeg-static` | Ruta a `ffmpeg`. |
 | `FFPROBE_PATH` | binario de `ffprobe-static` | Ruta a `ffprobe`. |
-| `CORS_ORIGINS` | vacío (cualquier origen) | Lista separada por comas de orígenes permitidos. Necesaria si el frontend se sirve desde otro dominio, como GitHub Pages. |
+| `CORS_ORIGINS` | `https://allan506.github.io` | Lista separada por comas de orígenes permitidos. Necesaria si el frontend se sirve desde otro dominio, como GitHub Pages o un preview. |
 | `VITE_API_BASE` | vacío (mismo origen) | Origen de la API que usa el frontend al compilar. |
 | `VITE_BASE` | `/` | Ruta base del frontend al compilar. En GitHub Pages es `/flac-play/`. |
 
@@ -217,7 +219,9 @@ El frontend es estático, así que se puede publicar en GitHub Pages apuntando a
 
 El flujo `.github/workflows/pages.yml` compila con `VITE_BASE=/flac-play/` y `VITE_API_BASE=https://flac-play.onrender.com`, ejecuta las pruebas, copia `index.html` a `404.html` para las rutas profundas y publica en Pages. Se dispara con cada push a `main` o a mano desde la pestaña *Actions*.
 
-El servidor responde a las peticiones cruzadas con `Access-Control-Allow-Origin` y expone las cabeceras `X-FLACPlay-*` y `Content-Disposition`. Sin ese CORS, el navegador bloquea la respuesta y la interfaz no puede leer el veredicto de FLAC ni el nombre del archivo. Para limitar quién puede llamar a la API, define `CORS_ORIGINS` con los orígenes permitidos; sin la variable se acepta cualquier origen, igual que una llamada directa con `curl`.
+El servidor responde a las peticiones cruzadas con `Access-Control-Allow-Origin` y expone las cabeceras `X-FLACPlay-*` y `Content-Disposition`. Sin ese CORS, el navegador bloquea la respuesta y la interfaz no puede leer el veredicto de FLAC ni el nombre del archivo. Por defecto sólo se acepta `https://allan506.github.io`; ajusta `CORS_ORIGINS` (lista separada por comas) si publicas el frontend en otro dominio. Definirla vacía permite cualquier origen, igual que una llamada directa con `curl`.
+
+Las descargas se pueden proteger con `DOWNLOAD_TOKEN` (clave compartida; la interfaz la pide en Ajustes) y `DOWNLOAD_DAILY_LIMIT` (tope por IP y día). Ambas son la defensa contra el consumo de bandwidth del hosting: cada FLAC son ~47 MB de salida.
 
 ## Pruebas
 

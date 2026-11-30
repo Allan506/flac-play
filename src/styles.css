@@ -2893,6 +2893,47 @@ main {
   color: var(--muted);
 }
 
+.settings-token {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 0.74rem;
+  color: var(--dim);
+}
+
+.settings-token strong {
+  display: block;
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.settings-token p {
+  margin: 0.15rem 0 0;
+}
+
+.settings-token input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-strong);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.settings-token input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .settings-about-meta {
   display: flex;
   flex-wrap: wrap;

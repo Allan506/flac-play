@@ -17,6 +17,8 @@ interface SettingsModalProps {
   onClearHistory: () => void;
   historyCount: number;
   config: AppConfig | null;
+  downloadToken: string;
+  onDownloadTokenChange: (token: string) => void;
 }
 
 export function SettingsModal({
@@ -27,6 +29,8 @@ export function SettingsModal({
   onClearHistory,
   historyCount,
   config,
+  downloadToken,
+  onDownloadTokenChange,
 }: SettingsModalProps) {
   const patch = (next: Partial<Preferences>) => onChange({ ...preferences, ...next });
 
@@ -158,6 +162,24 @@ export function SettingsModal({
         </button>
       </div>
 
+      {config?.downloadProtected ? (
+        <div className="settings-token">
+          <div>
+            <strong>Clave de descarga</strong>
+            <p>Esta instalación pide una clave para descargar. Se guarda solo en este navegador.</p>
+          </div>
+          <input
+            type="password"
+            value={downloadToken}
+            placeholder="Clave"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Clave de descarga"
+            onChange={(event) => onDownloadTokenChange(event.target.value)}
+          />
+        </div>
+      ) : null}
+
       <div className="settings-about">
         <strong>Acerca de FLAC Play</strong>
         <p>
@@ -168,6 +190,7 @@ export function SettingsModal({
         <p className="settings-about-meta">
           {config?.catalogs.length ?? 2} catálogos · {config?.pageSize ?? 20} resultados por página ·
           versión {config?.version ?? '2.0.0'}
+          {config?.downloadDailyLimit ? ` · ${config.downloadDailyLimit} descargas/día por red` : ''}
         </p>
       </div>
     </Modal>

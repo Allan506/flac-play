@@ -33,7 +33,7 @@ export function corsHeaders(origin, allowedOrigins = []) {
   return {
     'Access-Control-Allow-Origin': allowAll ? '*' : origin,
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Download-Token',
     'Access-Control-Expose-Headers': EXPOSED_HEADERS,
     'Access-Control-Max-Age': '600',
   };
