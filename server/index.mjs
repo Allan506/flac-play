@@ -474,7 +474,12 @@ app.use((error, req, res, _next) => {
   res.status(publicError.status).json(publicError.body);
 });
 
-const server = app.listen(config.port, config.host, () => {
+// En Vercel el módulo se importa dentro de una función: no debe abrir puerto.
+const serverless = Boolean(process.env.VERCEL);
+
+const server = serverless
+  ? null
+  : app.listen(config.port, config.host, () => {
   console.log(
     `[${new Date().toISOString()}] FLAC Play API v${version} en http://${config.host}:${config.port} (${config.env})`,
   );
@@ -489,11 +494,18 @@ const server = app.listen(config.port, config.host, () => {
   }
 });
 
-server.on('error', (error) => {
-  console.error(`[${new Date().toISOString()}] server_error`, error);
-  process.exitCode = 1;
-  setTimeout(() => process.exit(1), 100).unref();
-});
+if (server) {
+  server.on('error', (error) => {
+    console.error(`[${new Date().toISOString()}] server_error`, error);
+    process.exitCode = 1;
+    setTimeout(() => process.exit(1), 100).unref();
+  });
+} else {
+  const missing = missingTools();
+  if (missing.length) {
+    console.warn(`[${new Date().toISOString()}] tools_missing ${missing.join(',')}: las descargas responderán 503.`);
+  }
+}
 
 process.on('unhandledRejection', (reason) => {
   console.error(`[${new Date().toISOString()}] unhandled_rejection`, reason);
@@ -510,6 +522,10 @@ process.on('uncaughtException', (error) => {
 
 function shutdown(signal) {
   console.log(`[${new Date().toISOString()}] ${signal} recibido. Cerrando FLAC Play…`);
+  if (!server) {
+    process.exit(0);
+    return;
+  }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), 8_000).unref();
 }

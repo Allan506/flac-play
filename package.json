@@ -17,7 +17,9 @@
     "publish:pages": "bash scripts/publish-pages.sh",
     "verify:sources": "node scripts/verify-sources.mjs",
     "publish:cloudflare": "bash scripts/publish-cloudflare.sh",
-    "deploy:northflank": "bash scripts/deploy-northflank.sh"
+    "deploy:northflank": "bash scripts/deploy-northflank.sh",
+    "build:vercel": "npm run build && bash scripts/vercel-prepare.sh",
+    "deploy:vercel": "bash scripts/deploy-vercel.sh"
   },
   "dependencies": {
     "compression": "^1.7.5",

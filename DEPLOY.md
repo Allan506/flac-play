@@ -172,3 +172,29 @@ curl -s -X POST https://<host>/api/search -H 'Content-Type: application/json' \
 
 La segunda debe devolver `"code":0` con pistas. Si devuelve `UPSTREAM_UNAVAILABLE`, el problema
 está en `UPSTREAM_API`, no en el despliegue.
+
+## Vercel (plan Hobby: gratis, sin tarjeta, 100 GB/mes)
+
+Vercel sirve la app entera —frontend estático y API— en un solo dominio, y su plan gratuito da
+100 GB de transferencia al mes (20 veces los 5 GB de Render), 300 s de duración por función y
+respuestas en `streaming` sin el tope de 4,5 MB. No pide tarjeta.
+
+1. Crea el proyecto la primera vez:
+   ```bash
+   export VERCEL_TOKEN=...   # https://vercel.com/account/tokens
+   npm run deploy:vercel
+   ```
+   (o importa `Allan506/flac-play` desde el panel; `vercel.json` ya trae build, rewrites y límites)
+2. No hacen falta variables de entorno: con `VERCEL=1` la app usa `/tmp` para los archivos
+   temporales y busca `ffmpeg`/`ffprobe` en `./bin`, que `scripts/vercel-prepare.sh` rellena
+   durante el build (los paquetes completos pesan 413 MB y el límite de la función es 250 MB).
+3. Comprueba `https://<proyecto>.vercel.app/api/health`: debe responder `tools.ffmpeg: true`.
+
+Detalles que importan en serverless:
+
+- `api/index.mjs` importa la misma app Express; `server/index.mjs` no abre puerto cuando existe
+  `VERCEL`, así que una sola base de código sirve para Render, Docker y Vercel.
+- El frontend se compila con base `/` y llama a `/api` en el mismo dominio: sin CORS ni
+  `VITE_API_BASE`.
+- `maxDuration` está en 300 s porque una descarga con rescate puede tardar ~60 s en verificar.
+- El límite de 250 MB por función es el que obliga a copiar sólo los binarios de Linux.

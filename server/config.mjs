@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCorsOrigins } from './cors.mjs';
-import { resolveExecutable } from './tools.mjs';
+import { COMMON_BIN_DIRS, resolveExecutable } from './tools.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -16,16 +16,22 @@ function packageBinary(packageName) {
   }
 }
 
+// En hosting sin sistema de archivos propio (Vercel) los binarios se copian a
+// ./bin durante el build, así que se buscan antes que en el PATH del sistema.
+const binDirs = [path.join(process.cwd(), 'bin'), ...COMMON_BIN_DIRS];
+
 const ffmpegPath = resolveExecutable({
   envPath: process.env.FFMPEG_PATH ?? '',
   packagePath: packageBinary('ffmpeg-static'),
   name: 'ffmpeg',
+  extraDirs: binDirs,
 });
 
 const ffprobePath = resolveExecutable({
   envPath: process.env.FFPROBE_PATH ?? '',
   packagePath: packageBinary('ffprobe-static'),
   name: 'ffprobe',
+  extraDirs: binDirs,
 });
 
 export const config = {
@@ -58,7 +64,10 @@ export const config = {
     process.env.CORS_ORIGINS ??
       'https://allan506.github.io,https://flac-play.pages.dev,https://*.flac-play.pages.dev',
   ),
-  tempDir: process.env.TEMP_DIR ?? path.join(here, '..', '.tmp', 'downloads'),
+  // Una función serverless sólo puede escribir en /tmp.
+  tempDir:
+    process.env.TEMP_DIR ??
+    (process.env.VERCEL ? '/tmp/flac-play' : path.join(here, '..', '.tmp', 'downloads')),
   ffmpegPath,
   ffprobePath,
   userAgent:
