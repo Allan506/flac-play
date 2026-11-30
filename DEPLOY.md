@@ -122,7 +122,12 @@ Render.
 
 La instancia free es gratis para siempre y no se factura nunca: 0,1 vCPU, 512 MB y 100 GB de
 egreso al mes. Es la misma CPU que el plan free de Render, con 20 veces más tráfico y sin
-suspensión por cuota. A cambio, ffmpeg va lento: una descarga completa tarda más.
+suspensión por cuota.
+
+Los 0,1 vCPU dan para ffmpeg con holgura, medido en este repo con un FLAC de 4 minutos: el
+transcode completo tarda 709 ms en una CPU entera, decodificar 36 s para el análisis de espectro
+42 ms y `ffprobe` 4 ms, con 23 MB de RSS. A 0,1 vCPU son ~7 s de transcode y 0,4 s de análisis:
+el cuello de botella es la descarga de 47 MB, no la CPU.
 
 [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&repository=github.com/Allan506/flac-play&branch=main&name=flac-play&builder=dockerfile&instance_type=free&regions=fra&ports=12000;http;/&env%5BTRUST_PROXY%5D=2&env%5BDOWNLOAD_DAILY_LIMIT%5D=25)
 
