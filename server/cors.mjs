@@ -26,10 +26,21 @@ export function parseCorsOrigins(raw) {
     .filter(Boolean);
 }
 
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// `https://*.flac-play.pages.dev` cubre los previews de Cloudflare Pages sin abrir
+// el resto de pages.dev; sin `*` la comparación es exacta.
+function originMatches(origin, allowed) {
+  if (!allowed.includes('*')) return allowed === origin;
+  const pattern = allowed.split('*').map(escapeRegExp).join('[^.]+(?:\\.[^.]+)*');
+  return new RegExp(`^${pattern}$`).test(origin);
+}
+
 export function corsHeaders(origin, allowedOrigins = []) {
   if (!origin) return null;
   const allowAll = allowedOrigins.length === 0;
-  if (!allowAll && !allowedOrigins.includes(origin.replace(/\/+$/, ''))) return null;
+  const clean = origin.replace(/\/+$/, '');
+  if (!allowAll && !allowedOrigins.some((allowed) => originMatches(clean, allowed))) return null;
   return {
     'Access-Control-Allow-Origin': allowAll ? '*' : origin,
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',

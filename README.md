@@ -69,6 +69,8 @@ La imagen incluye `ffmpeg` y `ffprobe` y escribe los trabajos temporales en `/tm
 | `npm test` | Pruebas unitarias con Vitest. |
 | `npm run typecheck` | TypeScript sin emitir archivos. |
 | `npm run verify:sources` | Comprueba contra la API real los dos catálogos: búsqueda, resolución, `ffprobe` y descarga. Acepta `VERIFY_PLATFORMS=kuwo,wyy` y `VERIFY_KEYWORD`. |
+| `npm run publish:pages` | Compila para GitHub Pages y fuerza la rama `gh-pages`. |
+| `npm run publish:cloudflare` | Compila con `VITE_BASE=/` y despliega en Cloudflare Pages con Wrangler. Necesita `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID`. |
 
 ## Configuración
 
@@ -89,7 +91,7 @@ Todas las variables son opcionales.
 | `TEMP_DIR` | `.tmp/downloads` | Directorio temporal de trabajos. |
 | `FFMPEG_PATH` | binario de `ffmpeg-static` | Ruta a `ffmpeg`. |
 | `FFPROBE_PATH` | binario de `ffprobe-static` | Ruta a `ffprobe`. |
-| `CORS_ORIGINS` | `https://allan506.github.io` | Lista separada por comas de orígenes permitidos. Necesaria si el frontend se sirve desde otro dominio, como GitHub Pages o un preview. |
+| `CORS_ORIGINS` | `https://allan506.github.io,https://flac-play.pages.dev,https://*.flac-play.pages.dev` | Lista separada por comas de orígenes permitidos; admite `*` en un subdominio. Necesaria si el frontend se sirve desde otro dominio. |
 | `VITE_API_BASE` | vacío (mismo origen) | Origen de la API que usa el frontend al compilar. |
 | `VITE_BASE` | `/` | Ruta base del frontend al compilar. En GitHub Pages es `/flac-play/`. |
 
@@ -219,9 +221,24 @@ El frontend es estático, así que se puede publicar en GitHub Pages apuntando a
 
 El flujo `.github/workflows/pages.yml` compila con `VITE_BASE=/flac-play/` y `VITE_API_BASE=https://flac-play.onrender.com`, ejecuta las pruebas, copia `index.html` a `404.html` para las rutas profundas y publica en Pages. Se dispara con cada push a `main` o a mano desde la pestaña *Actions*.
 
-El servidor responde a las peticiones cruzadas con `Access-Control-Allow-Origin` y expone las cabeceras `X-FLACPlay-*` y `Content-Disposition`. Sin ese CORS, el navegador bloquea la respuesta y la interfaz no puede leer el veredicto de FLAC ni el nombre del archivo. Por defecto sólo se acepta `https://allan506.github.io`; ajusta `CORS_ORIGINS` (lista separada por comas) si publicas el frontend en otro dominio. Definirla vacía permite cualquier origen, igual que una llamada directa con `curl`.
+El servidor responde a las peticiones cruzadas con `Access-Control-Allow-Origin` y expone las cabeceras `X-FLACPlay-*` y `Content-Disposition`. Sin ese CORS, el navegador bloquea la respuesta y la interfaz no puede leer el veredicto de FLAC ni el nombre del archivo. Por defecto se aceptan `https://allan506.github.io`, `https://flac-play.pages.dev` y los previews `https://*.flac-play.pages.dev`; ajusta `CORS_ORIGINS` (lista separada por comas) si publicas el frontend en otro dominio. Definirla vacía permite cualquier origen, igual que una llamada directa con `curl`.
 
 Las descargas se pueden proteger con `DOWNLOAD_TOKEN` (clave compartida; la interfaz la pide en Ajustes) y `DOWNLOAD_DAILY_LIMIT` (tope por IP y día). Ambas son la defensa contra el consumo de bandwidth del hosting: cada FLAC son ~47 MB de salida.
+
+## Cloudflare Pages
+
+Cloudflare Pages sirve el frontend con **egreso sin coste** (los estáticos son gratis e ilimitados), que es justo lo que agotó el plan gratuito de Render.
+
+```bash
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \
+VITE_API_BASE=https://flac-play.onrender.com npm run publish:cloudflare
+```
+
+El script compila con `VITE_BASE=/`, copia `index.html` a `404.html` para el SPA y despliega `dist/` con `wrangler pages deploy` en el proyecto `flac-play` (configurable con `CF_PAGES_PROJECT`). El resultado queda en `https://flac-play.pages.dev`.
+
+`public/_headers` fija caché inmutable para `/assets/*`, `no-cache` para `index.html` y cabeceras de seguridad; Pages no necesita `.nojekyll` ni `_redirects`.
+
+**Pages no puede hospedar la API.** El servidor necesita `ffmpeg`/`ffprobe` (espectro, metadatos, portada y digest bit a bit), algo que Workers no ofrece: sin procesos, sin sistema de archivos y con 128 MB de memoria. La API sigue necesitando un contenedor con el `Dockerfile` del repo (Render, Fly.io, Railway, Koyeb o Cloudflare Containers con Workers Paid). Cloudflare sólo aporta la mitad estática, aunque es la mitad que consume los GB.
 
 ## Pruebas
 

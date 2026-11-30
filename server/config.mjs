@@ -51,7 +51,10 @@ export const config = {
   downloadDailyLimit: Number(process.env.DOWNLOAD_DAILY_LIMIT ?? 25),
   maxDownloadBytes: Number(process.env.MAX_DOWNLOAD_BYTES ?? 240 * 1024 * 1024),
   maxCoverBytes: 12 * 1024 * 1024,
-  corsOrigins: parseCorsOrigins(process.env.CORS_ORIGINS ?? 'https://allan506.github.io'),
+  corsOrigins: parseCorsOrigins(
+    process.env.CORS_ORIGINS ??
+      'https://allan506.github.io,https://flac-play.pages.dev,https://*.flac-play.pages.dev',
+  ),
   tempDir: process.env.TEMP_DIR ?? path.join(here, '..', '.tmp', 'downloads'),
   ffmpegPath,
   ffprobePath,

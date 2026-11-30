@@ -50,3 +50,24 @@ describe('corsHeaders', () => {
     expect(headers['Access-Control-Allow-Headers']).toContain('X-Download-Token');
   });
 });
+
+describe('corsHeaders con comodín de subdominio', () => {
+  const allowed = ['https://flac-play.pages.dev', 'https://*.flac-play.pages.dev'];
+
+  it('acepta el dominio de producción y los previews de Pages', () => {
+    expect(headersFor('https://flac-play.pages.dev', allowed)['Access-Control-Allow-Origin']).toBe(
+      'https://flac-play.pages.dev',
+    );
+    expect(
+      headersFor('https://a1b2c3d4.flac-play.pages.dev', allowed)['Access-Control-Allow-Origin'],
+    ).toBe('https://a1b2c3d4.flac-play.pages.dev');
+  });
+
+  it('no abre hosts parecidos ni esquemas distintos', () => {
+    const wildcard = ['https://*.flac-play.pages.dev'];
+    expect(corsHeaders('https://evil-flac-play.pages.dev', wildcard)).toBeNull();
+    expect(corsHeaders('https://flac-play.pages.dev.evil.dev', wildcard)).toBeNull();
+    expect(corsHeaders('http://a.flac-play.pages.dev', wildcard)).toBeNull();
+    expect(corsHeaders('https://otro.pages.dev', wildcard)).toBeNull();
+  });
+});
