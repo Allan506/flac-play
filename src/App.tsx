@@ -32,7 +32,7 @@ import type {
 } from './types';
 
 const FALLBACK_CONFIG: AppConfig = {
-  version: '2.7.1',
+  version: __APP_VERSION__,
   catalogs: [
     { value: 'kuwo', name: 'Kuwo', initial: 'K', lyrics: true, albums: true },
     { value: 'wyy', name: 'NetEase', initial: 'W', lyrics: true, albums: true },
@@ -657,7 +657,7 @@ export default function App() {
         </div>
       </main>
 
-      <Footer version={config?.version} />
+      <Footer version={config?.version ?? __APP_VERSION__} />
 
       {!isDesktop && playerTrack ? (
         <MiniPlayer

@@ -8,7 +8,7 @@ export function Footer({ version }: { version?: string }) {
         <BrandMark />
         <span>FLAC PLAY</span>
         <span className="footer-separator">/</span>
-        <span>v{version ?? '2.3.0'}</span>
+        <span>v{version ?? __APP_VERSION__}</span>
       </div>
 
       <details className="disclaimer">

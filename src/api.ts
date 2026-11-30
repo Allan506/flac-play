@@ -57,6 +57,13 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+function connectionMessage(): string {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'No se pudo conectar con la cabina. Revisa tu conexión.';
+  }
+  return 'La API no respondió. Puede estar suspendida o sin cuota.';
+}
+
 async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let response: Response;
   try {
@@ -68,16 +75,17 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiError('No se pudo conectar con la cabina. Revisa tu conexión.', {
-      code: 'NETWORK_ERROR',
-    });
+    throw new ApiError(connectionMessage(), { code: 'NETWORK_ERROR' });
   }
 
   const payload = (await readJson(response)) as ApiErrorBody & { data?: T };
 
   if (!response.ok) {
-    const message =
-      payload.error?.message ?? payload.message ?? 'La solicitud no se pudo completar.';
+    const fallback =
+      response.status >= 500
+        ? `La API falló (HTTP ${response.status}). Puede estar suspendida o sin cuota.`
+        : 'La solicitud no se pudo completar.';
+    const message = payload.error?.message ?? payload.message ?? fallback;
     throw new ApiError(message, {
       code: payload.error?.code ?? `HTTP_${response.status}`,
       status: response.status,

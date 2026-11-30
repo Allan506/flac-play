@@ -93,7 +93,8 @@ Response headers `X-FLACPlay-Requested-Format`, `X-FLACPlay-Source-Format`, `X-F
 - Long upstream text (Kuwo album blurbs are Chinese and ~2 400 characters) is clamped with `.album-desc` (`-webkit-line-clamp: 4`) plus a "Ver descripción completa" toggle; `.album-hero` uses `align-items: start` so the cover stays visible next to tall copy.
 - Anchor scrolling goes through `scrollToId()`, so `#search` and `#catalog` carry `scroll-margin-top: 84px`; without it the sticky `.topbar` covers the section heading.
 - Checkboxes inside `.toggle-row` are sized and coloured with `accent-color: var(--accent)`; the row is `align-items: flex-start` so multi-line copy stays aligned with the box.
-- The displayed version has a single source: `package.json` → `/api/config` → `Footer`/`SettingsModal`. Do not hardcode it in a component again.
+- The displayed version has a single source: `package.json` → `/api/config` → `Footer`/`SettingsModal`. `vite.config.ts` also inyecta `__APP_VERSION__` (misma `package.json`) para que el pie diga la versión correcta aunque `/api/config` no responda; `Footer` tenía un `'2.3.0'` escrito a mano que se veía justo cuando la API estaba caída. Do not hardcode it in a component again.
+- Si la API no responde, `src/api.ts` distingue el caso: sin red dice «revisa tu conexión», con red y sin respuesta dice «La API no respondió. Puede estar suspendida o sin cuota» (y un 5xx sin JSON añade el código HTTP). No vuelvas a mandar al usuario a revisar su conexión cuando el problema es el servidor.
 - `.toast` wraps long messages: it uses `border-radius: 20px` (not `--pill`) and `.toast p { flex: 1 1 auto; min-width: 0 }`. Without that, a long Spanish message collapses into a narrow column on mobile.
 
 ## Mobile checks
