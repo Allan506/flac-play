@@ -13,7 +13,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 echo "Publicando FLAC Play $VERSION en $BRANCH"
 
-VITE_BASE=/flac-play/ VITE_API_BASE=https://flac-play.onrender.com npm run build
+VITE_BASE=/flac-play/ VITE_API_BASE="${API_BASE:-https://flac-play.vercel.app}" npm run build
 
 cp dist/index.html dist/404.html
 touch dist/.nojekyll

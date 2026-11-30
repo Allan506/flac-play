@@ -306,7 +306,11 @@ api.get(
     res.setHeader('X-FLACPlay-Direct', '1');
     res.setHeader('X-FLACPlay-Source-Catalog', probe.sourcePlatform ?? input.platform);
     res.setHeader('X-FLACPlay-Lossless-Verdict', verdict);
-    res.redirect(302, target);
+    // res.redirect() de Express lanza dentro del runtime de Vercel; la cabecera a mano no.
+    res.statusCode = 302;
+    res.setHeader('Location', target);
+    res.setHeader('Content-Length', '0');
+    res.end();
   }),
 );
 

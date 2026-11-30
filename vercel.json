@@ -6,7 +6,7 @@
     "api/index.mjs": {
       "maxDuration": 300,
       "memory": 2048,
-      "includeFiles": ["bin/**"]
+      "includeFiles": "bin/**"
     }
   },
   "rewrites": [{ "source": "/api/:path*", "destination": "/api/index" }]

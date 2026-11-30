@@ -15,7 +15,7 @@
 
 ## Hosting
 
-- The same app runs three ways: `npm start` (Node process + supervisor), Docker, and Vercel serverless. On Vercel `VERCEL=1` skips `app.listen()`, temp files go to `/tmp`, and binaries are looked up in `./bin` (filled by `scripts/vercel-prepare.sh` during `build:vercel`, because the full `ffmpeg-static` + `ffprobe-static` packages are 413 MB and the per-function limit is 250 MB). `vercel.json` routes `/api/:path*` to `api/index.mjs`; the frontend is served from the same domain, so there is no CORS. Hobby gives 100 GB/month and 300 s per function, and streamed responses bypass the 4.5 MB body limit.
+- The same app runs three ways: `npm start` (Node process + supervisor), Docker, and Vercel serverless. On Vercel `VERCEL=1` skips `app.listen()`, temp files go to `/tmp`, and binaries are looked up in `./bin` (filled by `scripts/vercel-prepare.sh` during `build:vercel`, because the full `ffmpeg-static` + `ffprobe-static` packages are 413 MB and the per-function limit is 250 MB). `vercel.json` routes `/api/:path*` to `api/index.mjs`; the frontend is served from the same domain, so there is no CORS. Production API: `https://flac-play.vercel.app` (GitHub Pages publishes against it; Render stays as fallback). `res.redirect()` from Express throws inside the Vercel runtime — set `Location` and `res.end()` by hand there. Hobby gives 100 GB/month and 300 s per function, and streamed responses bypass the 4.5 MB body limit.
 
 ## Format verification
 

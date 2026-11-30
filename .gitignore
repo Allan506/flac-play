@@ -10,3 +10,4 @@ coverage/
 .wrangler/
 bin/
 .vercel/
+.vercel
