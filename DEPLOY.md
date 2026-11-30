@@ -20,17 +20,19 @@ resolver. Si vas a desplegar la app en otro sitio, mantén el catálogo encendid
 
 ## Qué opción elegir
 
-| Host | Gratis | Recursos | Egreso | Autodespliegue |
-| --- | --- | --- | --- | --- |
-| **Hugging Face Spaces** | sí | 2 vCPU, 16 GB | incluido | GitHub Action (`deploy-hf.yml`) |
-| Render (plan free) | sí | 0,1 vCPU, 512 MB | 5 GB/mes → suspensión | nativo (Blueprint) |
-| Koyeb (free) | sí | 0,1 vCPU, 512 MB | 100 GB/mes | nativo |
-| Fly.io | no | elige tú | 100 GB gratis al mes | `fly deploy` |
-| VPS propio | no | elige tú | depende | docker compose + Actions |
+| Host | Gratis | CPU / RAM | Egreso incluido | Duerme | Autodespliegue |
+| --- | --- | --- | --- | --- | --- |
+| **Northflank (Sandbox)** | 20 USD/mes de recursos | 0,5 vCPU / 1 GB | ~130 GB (lo que sobre del crédito) | no | GitHub nativo |
+| **Koyeb (instancia free)** | sí, nunca se factura | 0,1 vCPU / 512 MB | 100 GB/mes | no | GitHub nativo |
+| Oracle Cloud Always Free | sí (pide tarjeta) | 4 OCPU / 24 GB ARM | 10 TB/mes | no | Actions + SSH |
+| Render (plan free) | sí | 0,1 vCPU / 512 MB | 5 GB/mes → suspensión | 15 min | GitHub nativo |
+| Hugging Face Spaces (Docker) | requiere PRO (9 USD/mes) | 2 vCPU / 16 GB | incluido | 48 h | Action que empuja al Space |
 
-Render se quedó sin los 5 GB del plan gratuito y suspendió el servicio. Para el backend lo más
-cómodo y gratis es **Hugging Face Spaces** (2 vCPU y 16 GB, con el egreso incluido); el frontend
-gratis e ilimitado va en **Cloudflare Pages** o GitHub Pages.
+Render suspendió el servicio al gastar los 5 GB del plan gratuito. Un FLAC son ~47 MB, así que
+5 GB son unas 100 descargas al mes: cualquier alternativa con 100 GB o más multiplica el margen.
+
+**Recomendación:** Northflank si aceptas verificar una tarjeta (no cobra dentro del Sandbox) y
+quieres CPU de sobra; Koyeb si prefieres cero riesgo de cobro aunque ffmpeg vaya lento.
 
 ## Opción A: Render (Docker, plan gratuito)
 
@@ -76,7 +78,7 @@ fly deploy
 | `UPSTREAM_TIMEOUT_MS` | `25000` | Tiempo máximo por intento contra el catálogo. |
 | `DOWNLOAD_TIMEOUT_MS` | `180000` | Tiempo máximo de descarga por intento. |
 | `CORS_ORIGINS` | GitHub Pages, `flac-play.pages.dev` y sus previews | Orígenes autorizados a llamar a la API desde el navegador. Admite `*` en un subdominio; vacía permite cualquiera. |
-| `TRUST_PROXY` | `1` | Saltos de proxy de confianza para `req.ip`. Con el proxy de Spaces usa `2`; si no, la cuota diaria cuenta a todos los usuarios en el mismo cubo. |
+| `TRUST_PROXY` | `1` | Saltos de proxy de confianza para `req.ip`. Detrás de un proxy propio (Northflank, Koyeb) usa `2`; si no, la cuota diaria cuenta a todos los usuarios en el mismo cubo. |
 | `DOWNLOAD_TOKEN` | vacío | Clave compartida que `/api/download` exige en `X-Download-Token`. |
 | `DOWNLOAD_DAILY_LIMIT` | `25` | Descargas por IP y día (`0` desactiva el tope). |
 
@@ -98,33 +100,46 @@ curl -s -D - -o /dev/null -X OPTIONS https://<host>/api/search \
   -H 'Access-Control-Request-Headers: content-type' | grep -i access-control
 ```
 
-## Opción E: Hugging Face Spaces (gratis, 2 vCPU / 16 GB, autodespliegue)
+## Opción E: Northflank (recomendada)
 
-Un Space Docker ejecuta el `Dockerfile` del repo tal cual: trae ffmpeg y ffprobe y no hay que
-adaptar nada salvo el puerto, que ya se declara en `deploy/huggingface/README.frontmatter.md`
-(`app_port: 12000`).
+Sandbox gratuito con 20 USD/mes de recursos y **sin dormir el servicio**. Con 0,5 vCPU y 1 GB el
+cómputo cuesta ~12 USD/mes; el resto del crédito cubre el egreso a 0,06 USD/GB, unos 130 GB al
+mes (26 veces lo que aguantó Render). ffmpeg va cinco veces más rápido que en el plan free de
+Render.
 
-1. Crea el Space en <https://huggingface.co/new-space>: SDK **Docker**, plantilla *Blank*,
-   hardware **CPU basic (gratis)**. Nombre sugerido: `flac-play`.
-2. Crea un token con permiso *write* en <https://huggingface.co/settings/tokens>.
-3. En el repo de GitHub, *Settings* → *Secrets and variables* → *Actions*: secreto `HF_TOKEN`
-   y variable `HF_SPACE` con `usuario/flac-play`. El flujo `.github/workflows/deploy-hf.yml`
-   empuja cada push a `main` al Space, que reconstruye la imagen solo.
-4. Primera publicación manual (opcional):
+1. Crea la cuenta en <https://app.northflank.com/signup>. Pide tarjeta sólo para verificar; el
+   Sandbox no cobra mientras no salgas de esos 20 USD.
+2. **Create service** → **Build from repository** → autoriza GitHub y elige `Allan506/flac-play`.
+   Build type **Dockerfile** (ruta `Dockerfile`) y puerto **12000**.
+3. **Resources**: 0,5 vCPU y 1 GB. Si prefieres más tráfico y menos CPU, 0,2 vCPU / 512 MB deja
+   ~240 GB de egreso dentro del crédito.
+4. Variables: `TRUST_PROXY=2`, `DOWNLOAD_DAILY_LIMIT=25` y, si quieres, `DOWNLOAD_TOKEN` y
+   `NETEASE_COOKIE`. `UPSTREAM_API` ya trae valor por defecto.
+5. Cada push a `main` reconstruye y publica solo. La URL es
+   `https://<servicio>-<proyecto>.code.run`.
 
-   ```bash
-   HF_TOKEN=hf_... HF_SPACE=usuario/flac-play npm run deploy:hf
-   ```
+## Opción F: Koyeb (sin riesgo de cobro)
 
-5. En el Space, *Settings* → *Variables and secrets*: `TRUST_PROXY=2`, y si quieres
-   `DOWNLOAD_TOKEN`, `DOWNLOAD_DAILY_LIMIT`, `NETEASE_COOKIE` o `UPSTREAM_API`.
+La instancia free es gratis para siempre y no se factura nunca: 0,1 vCPU, 512 MB y 100 GB de
+egreso al mes. Es la misma CPU que el plan free de Render, con 20 veces más tráfico y sin
+suspensión por cuota. A cambio, ffmpeg va lento: una descarga completa tarda más.
 
-La API queda en `https://<usuario>-<space>.hf.space`. Compila el frontend con
-`VITE_API_BASE=https://<usuario>-<space>.hf.space` (`npm run publish:cloudflare` o
-`npm run publish:pages`).
+1. <https://app.koyeb.com> → **Create Service** → **GitHub** → `Allan506/flac-play`.
+2. Builder **Dockerfile**, puerto **12000**, instancia **Free**, región Frankfurt o Washington.
+3. Variables: `TRUST_PROXY=2`, `DOWNLOAD_DAILY_LIMIT=25`.
+4. El autodespliegue viene activado: cada push a `main` reconstruye el servicio.
 
-Los Spaces gratuitos se duermen tras 48 h sin visitas y despiertan en la primera petición
-(unos 30 s), mucho menos agresivo que los 15 min de Render. El egreso va incluido en el plan.
+## Opción G: Oracle Cloud Always Free (máxima potencia)
+
+4 OCPU Ampere y 24 GB de RAM gratis para siempre, con 10 TB de egreso al mes. Es la opción más
+holgada, pero la VM la mantienes tú:
+
+1. Cuenta en <https://cloud.oracle.com> y una instancia **VM.Standard.A1.Flex** (ARM, Ubuntu)
+   con 4 OCPU y 24 GB.
+2. En la VM: `git clone https://github.com/Allan506/flac-play.git && cd flac-play &&
+   docker compose up -d --build`.
+3. Autodespliegue con un flujo de GitHub Actions que entre por SSH y repita `git pull &&
+   docker compose up -d --build` (pídelo y se añade al repo).
 
 ## Comprobaciones tras desplegar
 

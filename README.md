@@ -240,7 +240,7 @@ El script compila con `VITE_BASE=/`, copia `index.html` a `404.html` para el SPA
 
 **Pages no puede hospedar la API.** El servidor necesita `ffmpeg`/`ffprobe` (espectro, metadatos, portada y digest bit a bit), algo que Workers no ofrece: sin procesos, sin sistema de archivos y con 128 MB de memoria.
 
-Para la API, la opción gratuita con más recursos es **Hugging Face Spaces** (Docker, 2 vCPU y 16 GB, egreso incluido) con autodespliegue desde GitHub: `npm run deploy:hf` o el flujo `.github/workflows/deploy-hf.yml`. Compila el frontend con `VITE_API_BASE=https://<usuario>-<space>.hf.space`. El detalle está en [DEPLOY.md](DEPLOY.md).
+Para la API hay dos relevos gratuitos con autodespliegue desde GitHub: **Northflank** (Sandbox: 20 USD/mes de recursos, 0,5 vCPU y 1 GB sin dormir, ~130 GB de egreso) y **Koyeb** (instancia free: 0,1 vCPU, 512 MB y 100 GB de egreso, nunca se factura). Los dos leen el `Dockerfile` del repo. Compila el frontend con `VITE_API_BASE=https://<host>` y revisa [DEPLOY.md](DEPLOY.md) para los pasos exactos.
 
 ## Pruebas
 
