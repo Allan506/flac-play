@@ -8,6 +8,8 @@
 - `npm start` — production server under `scripts/serve-prod.sh` (supervisor + health watchdog).
 - `npm run start:once` — plain `node server/index.mjs` for debugging.
 - `VERIFY_PLATFORMS=kuwo,wyy npm run verify:sources [base] [keyword]` — hits a running API and checks search, resolve, ffprobe and download per catalog.
+- `HF_TOKEN=… HF_SPACE=usuario/flac-play npm run deploy:hf` — pushes the repo to a Hugging Face Docker Space (API host).
+- `CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npm run publish:cloudflare` — static frontend on Cloudflare Pages.
 
 `ffmpeg`/`ffprobe` are resolved in this order: `FFMPEG_PATH`/`FFPROBE_PATH`, the static package binaries, then the `PATH` (`/usr/local/bin`, `/usr/bin`, `/bin`, `/opt/homebrew/bin`, `/snap/bin`). `server/tools.mjs` implements the lookup and `server/config.mjs` runs it once at import.
 
@@ -108,6 +110,8 @@ Response headers `X-FLACPlay-Requested-Format`, `X-FLACPlay-Source-Format`, `X-F
 ## Publishing the frontend
 
 - GitHub Pages serves this repository from the `gh-pages` branch (Settings → Pages → *Deploy from a branch*, `/ (root)`), not from Actions. `npm run publish:pages` builds with `VITE_BASE=/flac-play/` and `VITE_API_BASE=https://flac-play.onrender.com`, copies `index.html` to `404.html`, adds `.nojekyll` and force-pushes `dist/` to `gh-pages`.
+- El backend se publica en un Space Docker de Hugging Face (`deploy:hf`, `.github/workflows/deploy-hf.yml`): gratis 2 vCPU/16 GB, egreso incluido y autodespliegue por push a `main`. `scripts/deploy-hf-space.sh` copia el repo a un temporal, antepone `deploy/huggingface/README.frontmatter.md` (front matter `sdk: docker`, `app_port: 12000`) al README y empuja al Space; sin ese front matter HF no reconoce el Space como Docker. Detrás del proxy de Spaces hay que definir `TRUST_PROXY=2`, o `req.ip` es el del proxy y la cuota diaria cae entera en un mismo cubo.
+- Render free suspende el servicio al pasar los 5 GB mensuales de egreso; un FLAC son ~47 MB, así que la cuota de descargas y el frontend en Cloudflare Pages son la defensa. No vuelvas a asumir que el plan free de Render aguanta.
 - Cloudflare Pages es la alternativa sin coste de egreso (estáticos gratis e ilimitados; Cloudflare no cobra bandwidth). `npm run publish:cloudflare` compila con `VITE_BASE=/`, copia `index.html` a `404.html` y despliega con `wrangler pages deploy` en el proyecto `flac-play` (`wrangler.jsonc`, `public/_headers`). Necesita `CLOUDFLARE_API_TOKEN` (Pages:Edit) y `CLOUDFLARE_ACCOUNT_ID`; `VITE_API_BASE` elige la API.
 - Pages **no** puede hospedar la API: `server/download.mjs` necesita `ffmpeg`/`ffprobe` (espectro, metadatos, portada, digest s32le) y Workers no tiene procesos, sistema de archivos ni memoria para un FLAC de 47 MB. La API va en un contenedor con el `Dockerfile` (Render, Fly, Railway, Koyeb o Cloudflare Containers con Workers Paid).
 - `CORS_ORIGINS` acepta `*` en un subdominio: por defecto `https://allan506.github.io,https://flac-play.pages.dev,https://*.flac-play.pages.dev`. `originMatches()` en `server/cors.mjs` traduce cada `*` a una o más etiquetas de host, así `https://evil-flac-play.pages.dev` sigue rechazado.

@@ -16,7 +16,8 @@
     "start:supervised": "bash scripts/serve-prod.sh",
     "publish:pages": "bash scripts/publish-pages.sh",
     "verify:sources": "node scripts/verify-sources.mjs",
-    "publish:cloudflare": "bash scripts/publish-cloudflare.sh"
+    "publish:cloudflare": "bash scripts/publish-cloudflare.sh",
+    "deploy:hf": "bash scripts/deploy-hf-space.sh"
   },
   "dependencies": {
     "compression": "^1.7.5",

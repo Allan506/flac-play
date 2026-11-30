@@ -238,7 +238,9 @@ El script compila con `VITE_BASE=/`, copia `index.html` a `404.html` para el SPA
 
 `public/_headers` fija caché inmutable para `/assets/*`, `no-cache` para `index.html` y cabeceras de seguridad; Pages no necesita `.nojekyll` ni `_redirects`.
 
-**Pages no puede hospedar la API.** El servidor necesita `ffmpeg`/`ffprobe` (espectro, metadatos, portada y digest bit a bit), algo que Workers no ofrece: sin procesos, sin sistema de archivos y con 128 MB de memoria. La API sigue necesitando un contenedor con el `Dockerfile` del repo (Render, Fly.io, Railway, Koyeb o Cloudflare Containers con Workers Paid). Cloudflare sólo aporta la mitad estática, aunque es la mitad que consume los GB.
+**Pages no puede hospedar la API.** El servidor necesita `ffmpeg`/`ffprobe` (espectro, metadatos, portada y digest bit a bit), algo que Workers no ofrece: sin procesos, sin sistema de archivos y con 128 MB de memoria.
+
+Para la API, la opción gratuita con más recursos es **Hugging Face Spaces** (Docker, 2 vCPU y 16 GB, egreso incluido) con autodespliegue desde GitHub: `npm run deploy:hf` o el flujo `.github/workflows/deploy-hf.yml`. Compila el frontend con `VITE_API_BASE=https://<usuario>-<space>.hf.space`. El detalle está en [DEPLOY.md](DEPLOY.md).
 
 ## Pruebas
 

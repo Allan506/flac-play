@@ -42,7 +42,7 @@ const distDir = path.join(here, '..', 'dist');
 const app = express();
 
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
 app.use((req, res, next) => {
   req.requestId = randomUUID();
   res.setHeader('X-Request-Id', req.requestId);

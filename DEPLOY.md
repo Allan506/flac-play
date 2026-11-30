@@ -18,6 +18,20 @@ resolver. Si vas a desplegar la app en otro sitio, mantén el catálogo encendid
 `UPSTREAM_API` a un reemplazo que devuelva el mismo contrato (`/api/search`, `/api/resolve`,
 `/api/lyrics`, `/api/album`).
 
+## Qué opción elegir
+
+| Host | Gratis | Recursos | Egreso | Autodespliegue |
+| --- | --- | --- | --- | --- |
+| **Hugging Face Spaces** | sí | 2 vCPU, 16 GB | incluido | GitHub Action (`deploy-hf.yml`) |
+| Render (plan free) | sí | 0,1 vCPU, 512 MB | 5 GB/mes → suspensión | nativo (Blueprint) |
+| Koyeb (free) | sí | 0,1 vCPU, 512 MB | 100 GB/mes | nativo |
+| Fly.io | no | elige tú | 100 GB gratis al mes | `fly deploy` |
+| VPS propio | no | elige tú | depende | docker compose + Actions |
+
+Render se quedó sin los 5 GB del plan gratuito y suspendió el servicio. Para el backend lo más
+cómodo y gratis es **Hugging Face Spaces** (2 vCPU y 16 GB, con el egreso incluido); el frontend
+gratis e ilimitado va en **Cloudflare Pages** o GitHub Pages.
+
 ## Opción A: Render (Docker, plan gratuito)
 
 1. Entra en Render → **New** → **Blueprint** y elige este repositorio.
@@ -61,7 +75,10 @@ fly deploy
 | `CONNECT_TIMEOUT_MS` | `20000` | Tiempo máximo para abrir conexión con el CDN. |
 | `UPSTREAM_TIMEOUT_MS` | `25000` | Tiempo máximo por intento contra el catálogo. |
 | `DOWNLOAD_TIMEOUT_MS` | `180000` | Tiempo máximo de descarga por intento. |
-| `CORS_ORIGINS` | vacío (cualquier origen) | Orígenes autorizados a llamar a la API desde el navegador. Imprescindible si el frontend está en otro dominio. |
+| `CORS_ORIGINS` | GitHub Pages, `flac-play.pages.dev` y sus previews | Orígenes autorizados a llamar a la API desde el navegador. Admite `*` en un subdominio; vacía permite cualquiera. |
+| `TRUST_PROXY` | `1` | Saltos de proxy de confianza para `req.ip`. Con el proxy de Spaces usa `2`; si no, la cuota diaria cuenta a todos los usuarios en el mismo cubo. |
+| `DOWNLOAD_TOKEN` | vacío | Clave compartida que `/api/download` exige en `X-Download-Token`. |
+| `DOWNLOAD_DAILY_LIMIT` | `25` | Descargas por IP y día (`0` desactiva el tope). |
 
 ## Opción D: frontend en GitHub Pages, API en Render
 
@@ -80,6 +97,34 @@ curl -s -D - -o /dev/null -X OPTIONS https://<host>/api/search \
   -H 'Access-Control-Request-Method: POST' \
   -H 'Access-Control-Request-Headers: content-type' | grep -i access-control
 ```
+
+## Opción E: Hugging Face Spaces (gratis, 2 vCPU / 16 GB, autodespliegue)
+
+Un Space Docker ejecuta el `Dockerfile` del repo tal cual: trae ffmpeg y ffprobe y no hay que
+adaptar nada salvo el puerto, que ya se declara en `deploy/huggingface/README.frontmatter.md`
+(`app_port: 12000`).
+
+1. Crea el Space en <https://huggingface.co/new-space>: SDK **Docker**, plantilla *Blank*,
+   hardware **CPU basic (gratis)**. Nombre sugerido: `flac-play`.
+2. Crea un token con permiso *write* en <https://huggingface.co/settings/tokens>.
+3. En el repo de GitHub, *Settings* → *Secrets and variables* → *Actions*: secreto `HF_TOKEN`
+   y variable `HF_SPACE` con `usuario/flac-play`. El flujo `.github/workflows/deploy-hf.yml`
+   empuja cada push a `main` al Space, que reconstruye la imagen solo.
+4. Primera publicación manual (opcional):
+
+   ```bash
+   HF_TOKEN=hf_... HF_SPACE=usuario/flac-play npm run deploy:hf
+   ```
+
+5. En el Space, *Settings* → *Variables and secrets*: `TRUST_PROXY=2`, y si quieres
+   `DOWNLOAD_TOKEN`, `DOWNLOAD_DAILY_LIMIT`, `NETEASE_COOKIE` o `UPSTREAM_API`.
+
+La API queda en `https://<usuario>-<space>.hf.space`. Compila el frontend con
+`VITE_API_BASE=https://<usuario>-<space>.hf.space` (`npm run publish:cloudflare` o
+`npm run publish:pages`).
+
+Los Spaces gratuitos se duermen tras 48 h sin visitas y despiertan en la primera petición
+(unos 30 s), mucho menos agresivo que los 15 min de Render. El egreso va incluido en el plan.
 
 ## Comprobaciones tras desplegar
 
