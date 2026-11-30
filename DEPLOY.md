@@ -124,10 +124,15 @@ La instancia free es gratis para siempre y no se factura nunca: 0,1 vCPU, 512 MB
 egreso al mes. Es la misma CPU que el plan free de Render, con 20 veces más tráfico y sin
 suspensión por cuota. A cambio, ffmpeg va lento: una descarga completa tarda más.
 
-1. <https://app.koyeb.com> → **Create Service** → **GitHub** → `Allan506/flac-play`.
-2. Builder **Dockerfile**, puerto **12000**, instancia **Free**, región Frankfurt o Washington.
-3. Variables: `TRUST_PROXY=2`, `DOWNLOAD_DAILY_LIMIT=25`.
-4. El autodespliegue viene activado: cada push a `main` reconstruye el servicio.
+[![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&repository=github.com/Allan506/flac-play&branch=main&name=flac-play&builder=dockerfile&instance_type=free&regions=fra&ports=12000;http;/&env%5BTRUST_PROXY%5D=2&env%5BDOWNLOAD_DAILY_LIMIT%5D=25)
+
+El botón abre Koyeb con todo relleno: repositorio, rama `main`, builder **Dockerfile**, puerto
+**12000**, instancia **Free** en Frankfurt y las variables `TRUST_PROXY=2` y
+`DOWNLOAD_DAILY_LIMIT=25`. Sólo hay que entrar con GitHub y confirmar.
+
+A mano: <https://app.koyeb.com> → **Create Service** → **GitHub** → `Allan506/flac-play`, builder
+**Dockerfile**, puerto **12000**, instancia **Free**. El autodespliegue viene activado: cada push a
+`main` reconstruye el servicio.
 
 ## Opción G: Oracle Cloud Always Free (máxima potencia)
 

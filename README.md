@@ -242,6 +242,8 @@ El script compila con `VITE_BASE=/`, copia `index.html` a `404.html` para el SPA
 
 Para la API hay dos relevos gratuitos con autodespliegue desde GitHub: **Northflank** (Sandbox: 20 USD/mes de recursos, 0,5 vCPU y 1 GB sin dormir, ~130 GB de egreso) y **Koyeb** (instancia free: 0,1 vCPU, 512 MB y 100 GB de egreso, nunca se factura). Los dos leen el `Dockerfile` del repo. Compila el frontend con `VITE_API_BASE=https://<host>` y revisa [DEPLOY.md](DEPLOY.md) para los pasos exactos.
 
+Un clic para el de Koyeb: [![Deploy to Koyeb](https://www.koyeb.com/static/images/deploy/button.svg)](https://app.koyeb.com/deploy?type=git&repository=github.com/Allan506/flac-play&branch=main&name=flac-play&builder=dockerfile&instance_type=free&regions=fra&ports=12000;http;/&env%5BTRUST_PROXY%5D=2&env%5BDOWNLOAD_DAILY_LIMIT%5D=25)
+
 ## Pruebas
 
 ```bash
