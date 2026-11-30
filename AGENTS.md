@@ -45,6 +45,7 @@
 ## Protección de bandwidth
 
 - `DOWNLOAD_TOKEN` activa una clave compartida: `/api/download` la exige en `X-Download-Token` (comparación con `timingSafeEqual` en `server/download-guard.mjs`). `/api/config` publica `downloadProtected`, y sólo entonces `SettingsModal` muestra el campo «Clave de descarga»; el valor vive en `localStorage` (`flacplay:download-token`) y `readDownloadToken()` en `src/api.ts` acepta el JSON de `useLocalStorage` o un valor crudo.
+- `GET /api/direct` es la descarga sin coste de ancho de banda: valida la petición, verifica la copia con `probeSource()` (muestra) y, si el veredicto no es concluyente, baja el archivo completo con `downloadAndPrepare()` —eso es tráfico de entrada, gratis— para decidir con el análisis real; luego responde `302` a `sourceUrl`. El navegador baja el archivo del CDN, así que el hosting no sirve los megabytes. `DIRECT_DAILY_LIMIT` (100 por defecto) es su cuota. No lo conviertas en un proxy: si el servidor devuelve los bytes, vuelve el problema del tope mensual.
 - `DOWNLOAD_DAILY_LIMIT` (25 por defecto, `0` lo apaga) cuenta descargas por `req.ip` y día. Se comprueba al entrar y se consume justo antes de enviar bytes, para que un `422` de verificación no gaste cuota.
 - `CORS_ORIGINS` ya no acepta cualquier origen por defecto: sin la variable sólo se permite `https://allan506.github.io`. Definirla vacía vuelve al comodín.
 - Nada de esto reduce el egreso de una descarga FLAC verificada (~47 MB). Es un freno al abuso, no un ahorro.

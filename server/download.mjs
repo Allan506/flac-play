@@ -1152,6 +1152,7 @@ export async function downloadAndPrepare(input, jobDir) {
     requestedFormat: input.format,
     outputFormat,
     sourcePlatform: resolved.sourcePlatform ?? input.platform,
+    sourceUrl: resolved.url ?? '',
     rescued: Boolean(rescue),
     rescuedFrom: rescue?.from ?? '',
     converted: needsConversion,

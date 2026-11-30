@@ -81,6 +81,7 @@ fly deploy
 | `TRUST_PROXY` | `1` | Saltos de proxy de confianza para `req.ip`. Detrás de un proxy propio (Northflank, Koyeb) usa `2`; si no, la cuota diaria cuenta a todos los usuarios en el mismo cubo. |
 | `DOWNLOAD_TOKEN` | vacío | Clave compartida que `/api/download` exige en `X-Download-Token`. |
 | `DOWNLOAD_DAILY_LIMIT` | `25` | Descargas por IP y día (`0` desactiva el tope). |
+| `DIRECT_DAILY_LIMIT` | `100` | Descargas directas por IP y día; no consumen bandwidth del servidor. |
 
 ## Opción D: frontend en GitHub Pages, API en Render
 

@@ -142,6 +142,7 @@ export interface AppConfig {
   maxDownloadBytes: number;
   downloadProtected?: boolean;
   downloadDailyLimit?: number;
+  directDailyLimit?: number;
 }
 
 export interface FilterState {

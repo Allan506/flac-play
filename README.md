@@ -88,6 +88,7 @@ Todas las variables son opcionales.
 | `MAX_DOWNLOAD_BYTES` | `251658240` | Límite de tamaño de descarga. |
 | `DOWNLOAD_TOKEN` | vacío (descargas abiertas) | Clave compartida que `/api/download` exige en `X-Download-Token`. Si está definida, la interfaz muestra el campo «Clave de descarga» en Ajustes. |
 | `DOWNLOAD_DAILY_LIMIT` | `25` | Descargas por IP y día; `0` desactiva el tope. Se cuenta al empezar a enviar el archivo, no al recibir la petición. |
+| `DIRECT_DAILY_LIMIT` | `100` | Descargas directas por IP y día. No gastan ancho de banda del servidor (sólo redirigen al CDN), así que el tope es más alto. |
 | `TEMP_DIR` | `.tmp/downloads` | Directorio temporal de trabajos. |
 | `FFMPEG_PATH` | binario de `ffmpeg-static` | Ruta a `ffmpeg`. |
 | `FFPROBE_PATH` | binario de `ffprobe-static` | Ruta a `ffprobe`. |
@@ -222,6 +223,12 @@ El frontend es estático, así que se puede publicar en GitHub Pages apuntando a
 El flujo `.github/workflows/pages.yml` compila con `VITE_BASE=/flac-play/` y `VITE_API_BASE=https://flac-play.onrender.com`, ejecuta las pruebas, copia `index.html` a `404.html` para las rutas profundas y publica en Pages. Se dispara con cada push a `main` o a mano desde la pestaña *Actions*.
 
 El servidor responde a las peticiones cruzadas con `Access-Control-Allow-Origin` y expone las cabeceras `X-FLACPlay-*` y `Content-Disposition`. Sin ese CORS, el navegador bloquea la respuesta y la interfaz no puede leer el veredicto de FLAC ni el nombre del archivo. Por defecto se aceptan `https://allan506.github.io`, `https://flac-play.pages.dev` y los previews `https://*.flac-play.pages.dev`; ajusta `CORS_ORIGINS` (lista separada por comas) si publicas el frontend en otro dominio. Definirla vacía permite cualquier origen, igual que una llamada directa con `curl`.
+
+**Descarga directa (sin gastar ancho de banda).** El servidor verifica la copia igual que siempre
+(muestra remota y, si la muestra no basta, el archivo completo: eso es tráfico de entrada y no cuenta
+como bandwidth servido) y después responde `302` a la URL del CDN, de forma que los ~47 MB viajan del
+CDN al navegador sin pasar por el hosting. Es la vía para un plan gratuito con tope mensual de datos.
+A cambio, el archivo llega sin carátula ni etiquetas y con el nombre original de la fuente.
 
 Las descargas se pueden proteger con `DOWNLOAD_TOKEN` (clave compartida; la interfaz la pide en Ajustes) y `DOWNLOAD_DAILY_LIMIT` (tope por IP y día). Ambas son la defensa contra el consumo de bandwidth del hosting: cada FLAC son ~47 MB de salida.
 

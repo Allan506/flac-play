@@ -220,6 +220,28 @@ export function downloadTrack(
   });
 }
 
+// La descarga directa no pasa por el servidor: sólo verifica y redirige al CDN.
+export function directDownloadUrl(
+  track: Track,
+  platform: Platform,
+  quality: Quality,
+): string {
+  const token = readDownloadToken();
+  const params = new URLSearchParams({
+    platform,
+    songid: track.id,
+    format: quality.format,
+    bitrate: quality.bitrate,
+    time: String(track.time ?? 0),
+    sign: track.sign ?? '',
+    title: track.name,
+    artist: track.artist,
+    expectedDurationSeconds: String(track.duration ?? 0),
+  });
+  if (token) params.set('token', token);
+  return `${API_BASE}/api/direct?${params.toString()}`;
+}
+
 export async function readApiError(response: Response): Promise<ApiError> {
   const payload = (await readJson(response)) as ApiErrorBody;
   return new ApiError(

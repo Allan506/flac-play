@@ -27,6 +27,7 @@ import { fetchAlbum, fetchLyrics, resolveAudio, searchTracks } from './upstream.
 import {
   albumSchema,
   checkSchema,
+  directSchema,
   downloadSchema,
   lyricsSchema,
   parseBody,
@@ -137,6 +138,7 @@ function asyncRoute(handler) {
 const api = express.Router();
 api.use(apiLimiter);
 const downloadQuota = createDailyQuota({ limit: config.downloadDailyLimit });
+const directQuota = createDailyQuota({ limit: config.directDailyLimit });
 
 api.get('/config', (_req, res) => {
   res.json({
@@ -151,6 +153,7 @@ api.get('/config', (_req, res) => {
       maxDownloadBytes: config.maxDownloadBytes,
       downloadProtected: Boolean(config.downloadToken),
       downloadDailyLimit: downloadQuota.limit,
+      directDailyLimit: directQuota.limit,
     },
   });
 });
@@ -244,6 +247,68 @@ function dailyLimitError({ limit, used }) {
     { limit, used },
   );
 }
+
+// La descarga directa no envía el audio: verifica la copia y redirige al CDN,
+// así los megabytes del archivo no salen del servidor.
+api.get(
+  '/direct',
+  downloadLimiter,
+  asyncRoute(async (req, res) => {
+    const input = parseBody(directSchema, req.query);
+    const clientKey = req.ip ?? 'unknown';
+    const quota = directQuota.status(clientKey);
+    if (quota.remaining <= 0) throw dailyLimitError(quota);
+    if (
+      !downloadTokenMatches(
+        String(req.query.token ?? req.get('x-download-token') ?? ''),
+        config.downloadToken,
+      )
+    ) {
+      throw new HttpError(
+        401,
+        'DOWNLOAD_LOCKED',
+        'Esta instalación pide una clave para descargar. Añádela en Ajustes.',
+      );
+    }
+
+    const probe = await probeSource(input);
+    let target = probe?.url ?? '';
+    let verdict = probe?.spectrum?.verdict ?? '';
+
+    // La muestra remota sólo sirve cuando condena o cuando aprueba con holgura.
+    // En la banda de duda el archivo se baja entero (tráfico de entrada, no
+    // cuenta como ancho de banda servido) y decide el análisis completo.
+    if (String(input.format).toLowerCase() === 'flac' && !probe.losslessVerified) {
+      const jobDir = await createJobDir();
+      try {
+        const prepared = await downloadAndPrepare(
+          {
+            ...input,
+            outputFormat: input.format,
+            embedMetadata: false,
+            embedCover: false,
+            coverUrl: '',
+          },
+          jobDir,
+        );
+        target = prepared.sourceUrl || target;
+        verdict = prepared.lossless?.verdict ?? verdict;
+      } finally {
+        void removeJobDir(jobDir);
+      }
+    }
+    if (!target) {
+      throw new HttpError(502, 'UPSTREAM_UNAVAILABLE', 'No se pudo obtener la dirección del audio.');
+    }
+    if (!directQuota.consume(clientKey)) throw dailyLimitError(directQuota.status(clientKey));
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-FLACPlay-Direct', '1');
+    res.setHeader('X-FLACPlay-Source-Catalog', probe.sourcePlatform ?? input.platform);
+    res.setHeader('X-FLACPlay-Lossless-Verdict', verdict);
+    res.redirect(302, target);
+  }),
+);
 
 api.post(
   '/download',

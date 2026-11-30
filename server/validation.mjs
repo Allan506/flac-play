@@ -113,6 +113,18 @@ const probeSchemaBase = z.object({
   expectedDurationSeconds: z.coerce.number().min(0).max(36_000).default(0),
 });
 
+const directSchemaBase = z.object({
+  platform,
+  songid: songId,
+  format,
+  bitrate,
+  time,
+  sign,
+  title: text(300),
+  artist: text(300),
+  expectedDurationSeconds: z.coerce.number().min(0).max(36_000).default(0),
+});
+
 const checkSchemaBase = z.object({
   platform,
   songid: songId,
@@ -149,3 +161,4 @@ export const albumSchema = withIdRule(albumSchemaBase, 'id');
 export const downloadSchema = withIdRule(downloadSchemaBase, 'songid');
 export const probeSchema = withIdRule(probeSchemaBase, 'songid');
 export const checkSchema = withIdRule(checkSchemaBase, 'songid');
+export const directSchema = withIdRule(directSchemaBase, 'songid');

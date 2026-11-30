@@ -30,3 +30,17 @@ export interface ResolveInput {
 export const searchSchema: ZodType<SearchInput>;
 export const resolveSchema: ZodType<ResolveInput>;
 export const lyricsSchema: ZodType<Omit<ResolveInput, 'format' | 'bitrate' | 'requireLossless'>>;
+
+export interface DirectInput {
+  platform: 'kuwo' | 'wyy';
+  songid: string;
+  format: 'mp3' | 'flac';
+  bitrate: string;
+  time?: number;
+  sign?: string;
+  title: string;
+  artist: string;
+  expectedDurationSeconds: number;
+}
+
+export const directSchema: ZodType<DirectInput>;

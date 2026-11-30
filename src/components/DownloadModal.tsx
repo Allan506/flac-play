@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, checkQualities, downloadTrack, readApiError } from '../api';
+import { ApiError, checkQualities, directDownloadUrl, downloadTrack, readApiError } from '../api';
 import type {
   ActualAudioFormat,
   AudioFormat,
@@ -118,6 +118,7 @@ export function DownloadModal({
   const [embedMetadata, setEmbedMetadata] = useState(true);
   const [embedCover, setEmbedCover] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const [directing, setDirecting] = useState(false);
   const [progress, setProgress] = useState<Progress>({ received: 0, total: 0 });
   const [error, setError] = useState('');
   const [previewRejected, setPreviewRejected] = useState(false);
@@ -273,6 +274,20 @@ export function DownloadModal({
     setError('');
     setPreviewRejected(false);
     setFormatMismatch(null);
+  };
+
+  const startDirectDownload = () => {
+    if (!quality || downloading || selectedUnavailable || directing) return;
+    setError('');
+    setDirecting(true);
+    const url = directDownloadUrl(track, platform, quality);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.rel = 'noopener';
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => setDirecting(false), 180_000);
   };
 
   const startDownload = async (overrideOutput?: AudioFormat) => {
@@ -561,6 +576,31 @@ export function DownloadModal({
             })}
           </div>
         </div>
+      </div>
+
+      <div className="direct-download">
+        <div className="direct-download-copy">
+          <strong>Descarga directa</strong>
+          <span>
+            El archivo viaja del CDN a tu móvil, así que no gasta datos del servidor y puedes
+            bajar muchas más. Llega sin carátula ni etiquetas y con el nombre que le da la fuente.
+          </span>
+          {directing ? (
+            <span className="direct-download-status">
+              Verificando la copia completa… puede tardar hasta un minuto. La descarga empezará
+              sola; si el navegador la bloquea, vuelve a intentarlo con la descarga normal.
+            </span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className="probe-action"
+          onClick={startDirectDownload}
+          disabled={downloading || directing || !quality || selectedUnavailable}
+        >
+          {directing ? <LoaderIcon size={12} /> : <DownloadIcon size={12} />}
+          {directing ? 'Verificando…' : 'Descarga directa'}
+        </button>
       </div>
 
       <div

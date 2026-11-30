@@ -3623,3 +3623,39 @@ main,
     transform: none;
   }
 }
+
+.direct-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin: 0 0 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(255, 206, 84, 0.22);
+  border-radius: 14px;
+  background: rgba(255, 206, 84, 0.04);
+}
+
+.direct-download-copy {
+  display: grid;
+  gap: 0.2rem;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.direct-download-copy strong {
+  font-size: 0.86rem;
+  letter-spacing: 0.01em;
+  color: var(--accent-bright);
+}
+
+.direct-download-copy span {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.direct-download-status {
+  color: var(--neon) !important;
+}

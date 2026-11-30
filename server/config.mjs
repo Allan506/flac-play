@@ -49,6 +49,9 @@ export const config = {
   downloadToken: process.env.DOWNLOAD_TOKEN ?? '',
   // Tope de descargas por IP y día; 0 lo desactiva.
   downloadDailyLimit: Number(process.env.DOWNLOAD_DAILY_LIMIT ?? 25),
+  // La descarga directa sólo redirige al CDN: no gasta ancho de banda del
+  // servidor, así que puede tener un tope mucho más alto.
+  directDailyLimit: Number(process.env.DIRECT_DAILY_LIMIT ?? 100),
   maxDownloadBytes: Number(process.env.MAX_DOWNLOAD_BYTES ?? 240 * 1024 * 1024),
   maxCoverBytes: 12 * 1024 * 1024,
   corsOrigins: parseCorsOrigins(
